@@ -418,7 +418,7 @@
   /* ---------- 江南舆图：三张地图合为一幅 ---------- */
   var ANCH = {
     domain: { course: [250, 205], task: [450, 265], concept: [640, 200], method: [655, 440], tool: [250, 480], data: [470, 545] },
-    eco: { team: [880, 330], company: [735, 720], vendor: [1150, 640], intl: [1010, 340], platform: [985, 575], public: [1430, 860], channel: [1060, 820], relation: [1290, 705], rule: [1450, 880] },
+    eco: { open: [900, 250], commerce: [900, 760], folk: [1400, 850], river: [950, 900], relation: [1290, 705] },
     cog: { lens: [1215, 175], case: [1415, 300], growth: [1190, 440], revision: [1440, 505] }
   };
   /* 手工排布的地点坐标（视图 1600×1000）。新增卡片不必在这里登记：没有坐标的会按分类自动放置。 */
@@ -427,11 +427,10 @@
     'd-target': [525, 280], 'd-tone': [690, 235], 'd-cer': [225, 430], 'd-e2e': [440, 410], 'd-ssl': [640, 370],
     'd-funasr': [150, 560], 'd-whisper': [320, 560], 'd-pseudo': [480, 540], 'd-finetune': [625, 490], 'd-kaldi': [245, 680],
     'd-wenetspeech-wu': [520, 665], 'd-kespeech': [365, 775],
-    'e-aslp': [935, 150], 'e-openai': [965, 300], 'e-hf': [880, 560], 'e-tongyi': [860, 705], 'e-cloud-asr': [1010, 640],
-    'e-modelscope': [665, 890], 'e-arxiv': [835, 965], 'e-interspeech': [1010, 925], 'e-waytoagi': [1165, 965],
+    'e-aslp': [935, 150], 'e-openai': [965, 300], 'e-hf': [880, 560], 'e-cloud-asr': [1010, 640],
+    'e-arxiv': [835, 965], 'e-interspeech': [1010, 925], 'e-waytoagi': [1165, 965],
     'e-rule-consent': [1515, 690], 'e-yubao': [1500, 935],
-    'e-wenet-community': [800, 255], 'e-kespeech-team': [760, 445], 'e-meta': [905, 400], 'e-aishell': [1150, 600],
-    'e-iflytek': [735, 800], 'e-seed': [945, 800], 'e-datatang': [1180, 690], 'e-zjstv': [1360, 800], 'e-speakers': [1290, 905],
+    'e-wenet-community': [800, 255], 'e-iflytek': [760, 780], 'e-datatang': [1180, 700], 'e-speakers': [1290, 905],
     'c-system': [1140, 290], 'c-develop': [1310, 255], 'c-third-lens': [1480, 300], 'c-case-define': [1170, 400],
     'c-case-compare': [1360, 390], 'c-case-boundary': [1510, 435], 'c-routes': [1130, 520], 'c-iao': [1290, 510],
     'c-habits': [1460, 545], 'c-revision': [1300, 620]
@@ -662,14 +661,15 @@
       title: '人物江湖图', seal: '顺流', start: '源头', end: '汇入大湖', offset: 70, startAt: [80, 118], span: [0.04, 0.9],
       path: [[165, 120], [255, 215], [180, 340], [410, 390], [610, 265], [860, 300], [985, 445], [770, 560], [900, 680], [1150, 690]],
       portals: { domain: [66, 696, '溯流登山 → 领域地图'], cog: [1128, 74, '岸上有亭 → 认知地图'] },
-      /* v0.4 按势力手工排布（视图 1200×780）：源头是说话人与规则，上游是采集方，中游两岸是大厂与学术，下游是平台与信息渠道。
-       * 新增卡片不必在这里登记：没有坐标的仍沿江流自动摆放。 */
+      /* v0.4 三方势力（视图 1200×780）：上游左岸是民间与公共（声音的源头），上游右岸是商业阵营，中游左岸是开源阵营，
+       * 江心与下游是三方共用的渠道。zones 是各方地盘的色块：[中心 x, 中心 y, 半径 x, 半径 y, 题字 x, 题字 y]。
+       * 新增卡片不必在 pos 里登记：没有坐标的仍沿江流自动摆放。 */
+      zones: { folk: [235, 185, 215, 128, 250, 76], commerce: [815, 190, 245, 128, 665, 92], open: [330, 545, 255, 132, 330, 655] },
       pos: {
-        'e-speakers': [300, 122], 'e-rule-consent': [100, 250], 'e-zjstv': [315, 245], 'e-yubao': [92, 440], 'e-datatang': [455, 135],
-        'e-iflytek': [600, 120], 'e-cloud-asr': [745, 165], 'e-tongyi': [890, 215], 'e-seed': [1000, 320],
-        'e-aslp': [345, 480], 'e-wenet-community': [175, 545], 'e-kespeech-team': [480, 590], 'e-aishell': [545, 400],
-        'e-hf': [765, 420], 'e-modelscope': [640, 530], 'e-openai': [1060, 470], 'e-meta': [1040, 570],
-        'e-arxiv': [650, 690], 'e-interspeech': [900, 575], 'e-waytoagi': [470, 712]
+        'e-speakers': [300, 140], 'e-rule-consent': [115, 235], 'e-yubao': [340, 262],
+        'e-datatang': [640, 205], 'e-iflytek': [800, 125], 'e-cloud-asr': [930, 240],
+        'e-aslp': [330, 470], 'e-wenet-community': [185, 580], 'e-openai': [480, 590],
+        'e-hf': [760, 440], 'e-interspeech': [935, 560], 'e-arxiv': [690, 665], 'e-waytoagi': [890, 705]
       }
     },
     cog: {
@@ -724,7 +724,7 @@
   function drawFlows(s, pos) {
     var layer = s('g', { class: 'flows' }), gates = s('g', { class: 'flow-gates' }), els = [];
     FLOWS.forEach(function (f, fi) {
-      var fg = s('g', { class: 'flow flow-' + fi, tabindex: '0', role: 'button', 'aria-label': '关系线：' + f.title });
+      var fg = s('g', { class: 'flow flow-' + fi, tabindex: '0', role: 'button', 'aria-label': f.title });
       var members = {};
       f.flow.forEach(function (b, bi) {
         var pts = b.steps.map(function (st) { return pos[st.n]; });
@@ -865,6 +865,18 @@
       });
     }
 
+    // 势力地盘：每方一块墨晕色块，题写势力名
+    if (cfg.zones) {
+      var zg = s('g', { class: 'sc-zones' });
+      Object.keys(cfg.zones).forEach(function (cid) {
+        var z = cfg.zones[cid], c = m.categories.find(function (x) { return x.id === cid; });
+        if (!c) return;
+        zg.appendChild(s('ellipse', { cx: z[0], cy: z[1], rx: z[2], ry: z[3], class: 'sc-zone zone-' + cid, filter: 'url(#' + uid + '-ink)' }));
+        zg.appendChild(s('text', { x: z[4], y: z[5], 'text-anchor': 'middle', class: 'sc-zone-name zone-' + cid }, c.name));
+      });
+      svg.appendChild(zg);
+    }
+
     // 路线：山路 / 江流 / 回廊
     var dense = splinePts(cfg.path, 40), pd = polyD(dense);
     if (key === 'eco') {
@@ -929,9 +941,11 @@
         else { var kk = [n.id, l.to].sort().join('|'); if (seen[kk] || FLOW_PAIR[kk]) return; seen[kk] = 1; q = pos[l.to]; }
         if (!q) return; // 指向关系线的关联：由关系线自己画出
         var len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, m = quadMid(p, q, Math.min(70, len * 0.16));
-        var e = s('path', { d: m.d, class: 'sc-edge' + (cross ? ' cross' : '') + (l.inferred ? ' inferred' : '') });
+        var clash = !cross && cfg.zones && cfg.zones[n.cat] && cfg.zones[t.cat] && n.cat !== t.cat;
+        var e = s('path', { d: m.d, class: 'sc-edge' + (cross ? ' cross' : '') + (l.inferred ? ' inferred' : '') + (clash ? ' clash' : '') });
         e.dataset.a = n.id; e.dataset.b = cross ? '' : l.to;
         edges.appendChild(e); edgeEls.push(e);
+        if (clash) edges.appendChild(s('text', { x: m.mx.toFixed(1), y: (m.my - 6).toFixed(1), 'text-anchor': 'middle', class: 'sc-clash-label' }, l.rel));
         if (l.gate && !cross) edgeGates.push([m.mx, m.my]);
       });
     });
@@ -944,7 +958,7 @@
     var note = h('div', { class: 'atlas-note', 'aria-live': 'polite' });
     function showNote(n) {
       clear(note);
-      if (!n) { note.appendChild(h('p', { class: 'muted', text: (m.layout === 'byCategory' ? '地点按势力分段排在江流两岸，图签上的数字就是势力的编号。' : '卡片按由浅到深排在路线上。') + '把鼠标移到地点上看简介，点击打开详情；虚线通向另外两张地图。' + (FLOWS.some(function (f) { return f.map === key; }) ? '彩色的水流是关系线，点开看它流经哪些势力；朱色“关”字印表示这一段要取得说话人同意。' : '') })); return; }
+      if (!n) { note.appendChild(h('p', { class: 'muted', text: (m.layout === 'byCategory' ? '色块是各方势力的地盘，图签上的数字是势力编号；朱色线跨过地盘边界，线上写着碰撞方式。' : '卡片按由浅到深排在路线上。') + '把鼠标移到地点上看简介，点击打开详情；虚线通向另外两张地图。' + (FLOWS.some(function (f) { return f.map === key; }) ? '彩色的水流是' + catName(FLOWS[0]) + '，点开看它经过哪些势力；朱色“关”字印表示这一段要取得说话人同意。' : '') })); return; }
       note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: CN_NUM[catIdx[n.cat]] + ' · ' + catName(n) }), h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] })));
       note.appendChild(h('b', { text: n.title }));
       note.appendChild(h('p', { text: n.oneLine }));
@@ -954,7 +968,7 @@
     var placesG = s('g', { class: 'sc-places' }), nodeEls = {};
     nodes.forEach(function (n, i) {
       var p = pos[n.id];
-      var g = s('g', { class: 'place p-' + key, tabindex: '0', role: 'button', 'aria-label': (i + 1) + '. ' + n.title, transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')' });
+      var g = s('g', { class: 'place p-' + key + ' cat-' + n.cat, tabindex: '0', role: 'button', 'aria-label': (i + 1) + '. ' + n.title, transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')' });
       g.dataset.id = n.id;
       var pin = s('g', { class: 'pin' });
       pin.style.animationDelay = (0.5 + i * 0.07) + 's';
@@ -1341,15 +1355,46 @@
     return h('div', { class: 'wrap map-page map-' + key },
       h('header', { class: 'map-head ' + key },
         h('div', { class: 'map-head-text' },
-          h('span', { class: 'eyebrow', text: MAP_POETIC[key] + ' · ' + nodes.length + ' 张卡片 · 由浅到深' }),
+          h('span', { class: 'eyebrow', text: MAP_POETIC[key] + ' · ' + nodes.length + ' 张卡片 · ' + (m.layout === 'byCategory' ? '按势力划分' : '由浅到深') }),
           h('h1', null, h('span', { class: 'brush map-glyph', text: MAP_GLYPH[key] }), h('span', { class: 'map-name', text: m.name })),
           h('p', { class: 'lede', text: m.question }),
           h('p', { class: 'muted', text: m.help })),
         h('figure', { class: 'map-head-art' }, h('img', { src: IMG[key].src, alt: IMG[key].cap }), h('figcaption', { text: IMG[key].cap }))),
+      m.guide ? renderGuide(key) : null,
       h('section', { class: 'section map-atlas', 'aria-label': m.name + '舆图' },
-        h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: SCENE[key].title }), h('small', { text: { domain: '沿山路而上，由浅入深', eco: '顺江流而下，由浅入深', cog: '循回廊入园，由浅入深' }[key] }))),
+        h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: SCENE[key].title }), h('small', { text: { domain: '沿山路而上，由浅入深', eco: '三方势力，一条江', cog: '循回廊入园，由浅入深' }[key] }))),
         renderScene(key)),
       toolbar, body);
+  }
+
+  /* 读图说明（地图上方）：三方势力各列代表，江流列共用渠道，再列三处碰撞与图例。数据见 maps.<key>.guide。 */
+  function renderGuide(key) {
+    var m = D.maps[key], G = m.guide;
+    function cat(id) { return m.categories.find(function (c) { return c.id === id; }); }
+    function repBtn(id) {
+      var t = byId[id];
+      return t ? h('li', null, h('button', { type: 'button', class: 'camp-rep', onclick: function (e) { openerEl = e.currentTarget; go('n-' + id); } }, t.title)) : null;
+    }
+    function camp(x, extra) {
+      var c = cat(x.cat);
+      return h('div', { class: 'camp camp-' + x.cat + (extra || '') },
+        h('h3', null, h('span', { class: 'camp-num', 'aria-hidden': 'true', text: CN_NUM[m.categories.indexOf(c)] }), h('span', { class: 'brush', text: c.name })),
+        h('p', { class: 'camp-desc', text: c.desc }),
+        h('ul', { class: 'camp-reps', 'aria-label': c.name + '的代表' }, x.reps.map(repBtn)));
+    }
+    return h('section', { class: 'section map-guide', 'aria-label': '读图说明' },
+      h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: '读图说明' }), h('small', { text: '先看谁属于哪一方，再看三方在哪里碰撞' }))),
+      h('p', { class: 'guide-lead', text: G.lead }),
+      h('div', { class: 'camps' }, G.camps.map(function (x) { return camp(x); })),
+      G.river ? camp(G.river, ' camp-river') : null,
+      h('h3', { class: 'guide-sub' }, h('span', { class: 'brush', text: '三处碰撞' })),
+      h('ol', { class: 'clashes' }, G.clashes.map(function (x) {
+        return h('li', null,
+          h('span', { class: 'clash-pair' }, h('b', { class: 'camp-tag camp-' + x.a, text: cat(x.a).name }), h('span', { class: 'x', text: '×' }), h('b', { class: 'camp-tag camp-' + x.b, text: cat(x.b).name })),
+          h('p', { text: x.text }),
+          x.card ? h('a', { href: '#n-' + x.card, class: 'clash-more', text: '看碰撞线：' + byId[x.card].title.replace(/^碰撞线：/, '') + ' →' }) : null);
+      })),
+      G.legend ? h('ul', { class: 'guide-legend', 'aria-label': '图例' }, G.legend.map(function (l) { return h('li', null, h('i', { class: 'lgd-' + l[0], 'aria-hidden': 'true', text: l[0] === 'gate' ? '关' : '' }), l[1]); })) : null);
   }
 
   function statusChips(n) {
@@ -1516,11 +1561,11 @@
           })));
       })));
     } else if (FLOWS_AT[n.id]) {
-      panelBody.appendChild(sec('所在关系线', h('ul', { class: 'rel-list' }, FLOWS_AT[n.id].map(function (f) {
+      panelBody.appendChild(sec('所在' + catName(FLOWS_AT[n.id][0]), h('ul', { class: 'rel-list' }, FLOWS_AT[n.id].map(function (f) {
         var where = [];
         f.flow.forEach(function (b) { b.steps.forEach(function (st) { if (st.n === n.id) where.push(b.name.split('：')[0] + (st.note ? '：' + st.note : '：源头')); }); });
         return h('li', null, h('button', { type: 'button', onclick: function () { go('n-' + f.id); } },
-          h('span', { class: 'rel-top' }, h('span', { class: 'rel-tag flow-tag', text: '关系线' }), h('span', { class: 'rel-title', text: f.title })),
+          h('span', { class: 'rel-top' }, h('span', { class: 'rel-tag flow-tag', text: catName(f) }), h('span', { class: 'rel-title', text: f.title })),
           h('span', { class: 'rel-why', text: '在这条线上：' + where.join('；') })));
       }))));
     }

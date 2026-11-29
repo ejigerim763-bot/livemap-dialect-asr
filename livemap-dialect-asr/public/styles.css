@@ -1168,7 +1168,7 @@ main#view { overflow-x: clip; }
 
 /* ---------- v0.4 关系线：画在江流上的色带，而不是地点；“关”字印通往个人信息保护规则卡 ---------- */
 .flows .flow { cursor: pointer; outline: none; transition: opacity .2s; }
-.flows .flow-0 { --fc: var(--gold); }
+.flows .flow-0 { --fc: var(--seal); }
 .flows .flow-1 { --fc: var(--domain); }
 .flows .flow-band { fill: none; stroke: var(--fc); stroke-opacity: .24; stroke-width: 10; stroke-linecap: round; transition: stroke-opacity .2s; }
 .flows .flow-current { fill: none; stroke: var(--fc); stroke-opacity: .75; stroke-width: 1.8; stroke-dasharray: 2 9; stroke-linecap: round; }
@@ -1203,3 +1203,47 @@ main#view { overflow-x: clip; }
 .gate-chip:hover, .gate-chip:focus-visible { background: var(--ink); color: var(--paper); }
 .rel-list li > .gate-chip { margin: 4px 0 0 12px; }
 .rel-tag.flow-tag { color: var(--eco); border-color: var(--eco); }
+
+/* ---------- v0.4 三方势力：地盘色块、碰撞线、读图说明 ---------- */
+.camp-open, .zone-open, .scene-eco .cat-open { --cc: var(--eco); }
+.camp-commerce, .zone-commerce, .scene-eco .cat-commerce { --cc: var(--gold); }
+.camp-folk, .zone-folk, .scene-eco .cat-folk { --cc: var(--cog); }
+.camp-river, .scene-eco .cat-river { --cc: var(--muted); }
+.scene-svg .sc-zone { fill: var(--cc); fill-opacity: .1; stroke: var(--cc); stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 9 6; }
+.scene-svg .sc-zone-name { font-family: var(--brush); font-size: 30px; letter-spacing: 4px; fill: var(--cc); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
+.scene-eco .place[class*="cat-"] .mark { fill: var(--cc, var(--eco)); }
+.scene-svg .sc-edge.clash { stroke: var(--seal); stroke-opacity: .75; stroke-width: 1.8; }
+.scene-svg .sc-clash-label { font-size: 13px; font-weight: 700; fill: var(--seal); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.scene-svg.focusing .sc-clash-label { opacity: .25; }
+
+.map-guide { display: grid; gap: 14px; background: var(--leaf); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 22px 26px; }
+.map-guide .section-head { margin: 0; }
+.guide-lead { margin: 0; max-width: 62em; font-size: 1.0625rem; line-height: 1.8; color: var(--ink); }
+.camps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.camp { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-top: 4px solid var(--cc); background: color-mix(in srgb, var(--cc) 7%, var(--leaf)); }
+.camp.camp-river { border-top-style: dashed; }
+.camp h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.3rem; font-weight: 400; color: var(--cc); }
+.camp-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 2px; background: var(--cc); color: #fff8ec; font-family: var(--brush); font-size: .95rem; }
+.camp-desc { margin: 0; font-size: .875rem; color: var(--body); }
+.camp-reps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.camp-rep { font: inherit; font-size: .8125rem; text-align: left; color: var(--ink); background: var(--leaf); border: 1px solid var(--cc); border-radius: 2px; padding: 2px 8px; cursor: pointer; }
+.camp-rep:hover, .camp-rep:focus-visible { background: var(--cc); color: var(--leaf); }
+.guide-sub { margin: 4px 0 0; font-size: 1.3rem; font-weight: 400; color: var(--seal); }
+.clashes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.clashes li { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--seal); }
+.clashes p { margin: 0; font-size: .875rem; }
+.clash-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.clash-pair .x { color: var(--seal); font-weight: 900; }
+.camp-tag { padding: 0 6px; border-radius: 2px; background: var(--cc); color: #fff8ec; font-size: .75rem; font-weight: 700; }
+.clash-more { font-size: .8125rem; color: var(--seal); }
+.guide-legend { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .8125rem; color: var(--muted); }
+.guide-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.guide-legend i { display: inline-block; font-style: normal; flex: none; }
+.lgd-zone { width: 24px; height: 14px; border-radius: 50%; border: 1.5px dashed var(--eco); background: color-mix(in srgb, var(--eco) 14%, transparent); }
+.lgd-clash { width: 24px; border-top: 2px solid var(--seal); }
+.lgd-flow { width: 24px; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--seal) 35%, transparent); }
+.lgd-gate { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 2px; background: var(--seal); color: #fff8ec; font-family: var(--brush); font-size: 12px; }
+@media (max-width: 760px) {
+  .map-guide { padding: 16px; }
+  .camps, .clashes { grid-template-columns: minmax(0, 1fr); }
+}
