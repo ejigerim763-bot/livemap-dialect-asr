@@ -1253,3 +1253,15 @@ main#view { overflow-x: clip; }
 .d-understanding h3 { margin-top: 0; }
 .d-understanding p { margin: 0 0 .7em; line-height: 1.85; color: var(--ink); }
 .d-understanding p:last-child { margin-bottom: 0; }
+
+/* ---------- v0.6 山、亭的读图说明：沿用生态地图的版式，颜色取各自地图的主色 ---------- */
+.g-domain .camp, .g-domain .camp-tag { --cc: var(--domain); }
+.g-cog .camp, .g-cog .camp-tag { --cc: var(--cog); }
+.g-domain .camps, .g-cog .camps { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.g-domain .clash-pair .x, .g-cog .clash-pair .x { color: var(--muted); }
+.lgd-trail { width: 24px; border-top: 4px solid color-mix(in srgb, var(--domain) 55%, transparent); border-radius: 2px; }
+.lgd-corridor { width: 24px; height: 8px; border: 2px solid color-mix(in srgb, var(--cog) 55%, transparent); border-radius: 2px; }
+.lgd-edge { width: 24px; border-top: 1.5px solid var(--ink); opacity: .5; }
+.lgd-cross { width: 24px; border-top: 1.5px dashed var(--ink); opacity: .6; }
+.lgd-quest { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; background: var(--seal); color: #fff8ec; font-family: var(--brush); font-size: 11px; }
+.lgd-catseal { width: 16px; height: 16px; line-height: 14px; text-align: center; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--leaf); color: var(--ink); font-family: var(--brush); font-size: 10px; }

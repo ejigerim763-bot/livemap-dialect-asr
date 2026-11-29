@@ -113,6 +113,14 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   check('domain card shows understanding + learned, no unknowns', secs[0] === '我们的理解' && secs.includes('通过学习我们知道了') && !secs.includes('我们还不知道') && (await page.locator('#panel .learned .v-pending').count()) >= 1);
   await page.goto(B + '#n-c-system'); await page.waitForSelector('#panelTitle'); await page.waitForTimeout(150);
   check('plain cog card hides seal, status chips and draft notice', (await page.locator('#panel .d-seal').count()) === 0 && (await page.locator('#panel .d-head .chip.v-inferred, #panel .d-head .chip.draft').count()) === 0 && (await page.locator('#panel .notice.warn').count()) === 0 && (await page.locator('#panel .d-understanding p').count()) === 3);
+  // v0.6：生态卡片有“我们的理解”且不显示状态标记；山、亭上方有读图说明
+  await page.goto(B + '#n-e-datatang'); await page.waitForSelector('#panelTitle'); await page.waitForTimeout(150);
+  check('eco card has understanding and no badges', (await page.locator('#panel .d-understanding p').count()) === 2 && (await page.locator('#panel .d-seal, #panel .notice.warn, #panel .chip.v-round1').count()) === 0);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  for (const [k, n] of [['domain', 6], ['cog', 4]]) {
+    await page.goto(B + '#' + k); await page.waitForSelector('.map-guide');
+    check(k + ' map has guide with ' + n + ' categories and 3 links', (await page.locator('.map-guide .camps .camp').count()) === n && (await page.locator('.map-guide .clashes li').count()) === 3);
+  }
   await page.goto(B + '#eco'); await page.waitForSelector('.map-atlas .portal-cog');
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   await page.click('.map-atlas .portal-cog'); await page.waitForTimeout(700);

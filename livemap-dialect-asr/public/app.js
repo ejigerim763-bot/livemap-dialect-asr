@@ -1382,19 +1382,19 @@
         h('p', { class: 'camp-desc', text: c.desc }),
         h('ul', { class: 'camp-reps', 'aria-label': c.name + '的代表' }, x.reps.map(repBtn)));
     }
-    return h('section', { class: 'section map-guide', 'aria-label': '读图说明' },
-      h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: '读图说明' }), h('small', { text: '先看谁属于哪一方，再看三方在哪里碰撞' }))),
+    return h('section', { class: 'section map-guide g-' + key, 'aria-label': '读图说明' },
+      h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: '读图说明' }), G.sub ? h('small', { text: G.sub }) : null)),
       h('p', { class: 'guide-lead', text: G.lead }),
       h('div', { class: 'camps' }, G.camps.map(function (x) { return camp(x); })),
       G.river ? camp(G.river, ' camp-river') : null,
-      h('h3', { class: 'guide-sub' }, h('span', { class: 'brush', text: '三处碰撞' })),
-      h('ol', { class: 'clashes' }, G.clashes.map(function (x) {
+      h('h3', { class: 'guide-sub' }, h('span', { class: 'brush', text: G.linksTitle || '三处碰撞' })),
+      h('ol', { class: 'clashes' }, (G.links || []).map(function (x) {
         return h('li', null,
-          h('span', { class: 'clash-pair' }, h('b', { class: 'camp-tag camp-' + x.a, text: cat(x.a).name }), h('span', { class: 'x', text: '×' }), h('b', { class: 'camp-tag camp-' + x.b, text: cat(x.b).name })),
+          h('span', { class: 'clash-pair' }, h('b', { class: 'camp-tag camp-' + x.a, text: cat(x.a).name }), h('span', { class: 'x', text: G.sep || '×' }), h('b', { class: 'camp-tag camp-' + x.b, text: cat(x.b).name })),
           h('p', { text: x.text }),
-          x.card ? h('a', { href: '#n-' + x.card, class: 'clash-more', text: '看碰撞线：' + byId[x.card].title.replace(/^碰撞线：/, '') + ' →' }) : null);
+          x.card ? h('a', { href: '#n-' + x.card, class: 'clash-more', text: (G.moreLabel || '看碰撞线：') + byId[x.card].title.replace(/^碰撞线：/, '') + ' →' }) : null);
       })),
-      G.legend ? h('ul', { class: 'guide-legend', 'aria-label': '图例' }, G.legend.map(function (l) { return h('li', null, h('i', { class: 'lgd-' + l[0], 'aria-hidden': 'true', text: l[0] === 'gate' ? '关' : '' }), l[1]); })) : null);
+      G.legend ? h('ul', { class: 'guide-legend', 'aria-label': '图例' }, G.legend.map(function (l) { return h('li', null, h('i', { class: 'lgd-' + l[0], 'aria-hidden': 'true', text: { gate: '关', quest: '壹', catseal: '贰' }[l[0]] || '' }), l[1]); })) : null);
   }
 
   function statusChips(n) {
@@ -1580,7 +1580,7 @@
       panelBody.appendChild(sec('可以确定的事实', h('ul', { class: 'facts' }, n.facts.map(function (f) {
         var srcs = [f.src, f.src2].filter(function (k) { return k && D.sources[k]; }).map(function (k) { return D.sources[k]; });
         return h('li', null, f.t, ' ', f.verify === 'pending' ? h('span', { class: 'chip v-pending', text: '待核实' }) : null,
-          f.check ? h('span', { class: 'chip v-round1', title: f.check, text: '第一轮核实已完成 · 待组员复核' }) : null,
+          f.check && !n.plain ? h('span', { class: 'chip v-round1', title: f.check, text: '第一轮核实已完成 · 待组员复核' }) : null,
           srcs.length ? h('span', { class: 'src' }, '（来源：', srcs.map(function (x, i) {
             return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
           }), '）') : null);
@@ -2167,7 +2167,8 @@
   $('ver').textContent = D.meta.version;
   $('footGroup').textContent = D.meta.group;
   var bar = $('draftBar');
-  bar.appendChild(h('div', { class: 'draft-inner', text: D.meta.draftNotice }));
+  if (D.meta.draftNotice) bar.appendChild(h('div', { class: 'draft-inner', text: D.meta.draftNotice }));
+  else bar.hidden = true;
 
   window.addEventListener('hashchange', onRoute);
   // 反馈数据变化时，刷新依赖它的界面（首页计数、卡片角标、详情面板）
