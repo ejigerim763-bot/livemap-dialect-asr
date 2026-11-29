@@ -10,6 +10,8 @@
     (n.facts || []).forEach(function (f) { parts.push(f.t); });
     (n.views || []).forEach(function (v) { parts.push(v); });
     (n.unknowns || []).forEach(function (u) { parts.push(u); });
+    (n.understanding || []).forEach(function (u) { parts.push(u); });
+    (n.learned || []).forEach(function (l) { parts.push(l.t); });
     if (n.steps) Object.keys(n.steps).forEach(function (k) { parts.push(n.steps[k]); });
     (n.routes || []).forEach(function (r) { parts.push(r.name + r.q); });
     (n.courseRows || []).forEach(function (r) { parts.push([r.req, r.ability, r.course, r.kind, r.practice].join(' ')); });
@@ -93,6 +95,8 @@
     }
     (n.facts || []).forEach(function (f) { lines.push('事实' + (f.verify === 'pending' ? '（待核实）' : '') + '：' + f.t); });
     (n.views || []).forEach(function (v) { lines.push('观点或推断：' + v); });
+    (n.understanding || []).forEach(function (u) { lines.push('我们的理解：' + u); });
+    (n.learned || []).forEach(function (l) { lines.push('学习所得' + (l.pending ? '（待核实）' : '') + '：' + l.t); });
     (n.unknowns || []).forEach(function (u) { lines.push('尚不知道：' + u); });
     (n.courseRows || []).forEach(function (r) { lines.push('课程关联：' + r.req + ' → ' + r.ability + ' → ' + r.course + '（' + r.kind + '）→ 实践：' + r.practice); });
     (n.links || []).forEach(function (l) { lines.push('关联 → [[' + l.to + ']]（' + l.rel + '）：' + l.why); });

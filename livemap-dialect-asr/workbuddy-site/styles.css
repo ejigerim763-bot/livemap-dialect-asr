@@ -1165,3 +1165,103 @@ main#view { overflow-x: clip; }
 /* perspective 放在每张卡的外层，不放在舞台上：舞台带 perspective 时，Chrome 不对身后的卡叠做点击判定 */
 .flip-stage { perspective: none; }
 .flip-slide { perspective: 1700px; }
+
+/* ---------- v0.4 关系线：画在江流上的色带，而不是地点；“关”字印通往个人信息保护规则卡 ---------- */
+.flows .flow { cursor: pointer; outline: none; transition: opacity .2s; }
+.flows .flow-0 { --fc: var(--seal); }
+.flows .flow-1 { --fc: var(--domain); }
+.flows .flow-band { fill: none; stroke: var(--fc); stroke-opacity: .24; stroke-width: 10; stroke-linecap: round; transition: stroke-opacity .2s; }
+.flows .flow-current { fill: none; stroke: var(--fc); stroke-opacity: .75; stroke-width: 1.8; stroke-dasharray: 2 9; stroke-linecap: round; }
+.flows .flow-band.inferred { stroke-opacity: .1; }
+.flows .flow-current.inferred { stroke-dasharray: 1 13; stroke-opacity: .55; }
+.flows .flow-label { font-family: var(--xing); font-size: 18px; fill: var(--fc); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.flows .flow.on .flow-band, .flows .flow:focus-visible .flow-band { stroke-opacity: .5; }
+.atlas-svg .flows .flow-band { stroke-width: 6; }
+.atlas-svg .flows .flow-label { font-size: 14px; }
+.flows.dim { opacity: .2; pointer-events: none; }
+.atlas-svg.focusing .flow:not(.on), .scene-svg.focusing .flow:not(.on) { opacity: .12; }
+.flow-gates .fgate { cursor: pointer; }
+.flow-gates .fgate rect { fill: var(--seal); stroke: var(--paper); stroke-width: 1.5; }
+.flow-gates .fgate text { font-family: var(--brush); font-size: 14px; fill: #fff8ec; }
+.flow-gates .fgate:hover rect, .flow-gates .fgate:focus-visible rect { fill: var(--ink); }
+.atlas-svg.focusing .flow-gates, .scene-svg.focusing .flow-gates { opacity: .3; }
+@media (prefers-reduced-motion: no-preference) {
+  .flows .flow-current { animation: flowRun 2.4s linear infinite; }
+  @keyframes flowRun { to { stroke-dashoffset: -22; } }
+}
+/* 详情：流经的势力（一条河道一行，箭头上写这一跳发生了什么） */
+.flow-branch { margin: 0 0 16px; }
+.flow-name { display: block; font-family: var(--brush); font-size: 1.05rem; font-weight: 400; color: var(--ink); margin-bottom: 6px; }
+.flow-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; }
+.flow-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.flow-hop { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .78rem; color: var(--muted); }
+.flow-hop::before { content: "→"; color: var(--eco); font-weight: 700; }
+.flow-hop.inferred { font-style: italic; }
+.flow-node { font: inherit; font-size: .875rem; color: var(--eco); background: var(--eco-soft); border: 1px solid var(--eco); border-radius: 2px; padding: 2px 8px; cursor: pointer; }
+.flow-node:hover, .flow-node:focus-visible { background: var(--eco); color: var(--leaf); }
+.gate-chip { display: inline-block; font-size: .6875rem; font-weight: 700; line-height: 1.6; color: #fff8ec; background: var(--seal); border-radius: 2px; padding: 0 6px; text-decoration: none; }
+.gate-chip:hover, .gate-chip:focus-visible { background: var(--ink); color: var(--paper); }
+.rel-list li > .gate-chip { margin: 4px 0 0 12px; }
+.rel-tag.flow-tag { color: var(--eco); border-color: var(--eco); }
+
+/* ---------- v0.4 三方势力：地盘色块、碰撞线、读图说明 ---------- */
+.camp-open, .zone-open, .scene-eco .cat-open { --cc: var(--eco); }
+.camp-commerce, .zone-commerce, .scene-eco .cat-commerce { --cc: var(--gold); }
+.camp-folk, .zone-folk, .scene-eco .cat-folk { --cc: var(--cog); }
+.camp-river, .scene-eco .cat-river { --cc: var(--muted); }
+.scene-svg .sc-zone { fill: var(--cc); fill-opacity: .1; stroke: var(--cc); stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 9 6; }
+.scene-svg .sc-zone-name { font-family: var(--brush); font-size: 30px; letter-spacing: 4px; fill: var(--cc); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
+.scene-eco .place[class*="cat-"] .mark { fill: var(--cc, var(--eco)); }
+.scene-svg .sc-edge.clash { stroke: var(--seal); stroke-opacity: .75; stroke-width: 1.8; }
+.scene-svg .sc-clash-label { font-size: 13px; font-weight: 700; fill: var(--seal); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.scene-svg.focusing .sc-clash-label { opacity: .25; }
+
+.map-guide { display: grid; gap: 14px; background: var(--leaf); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 22px 26px; }
+.map-guide .section-head { margin: 0; }
+.guide-lead { margin: 0; max-width: 62em; font-size: 1.0625rem; line-height: 1.8; color: var(--ink); }
+.camps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.camp { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-top: 4px solid var(--cc); background: color-mix(in srgb, var(--cc) 7%, var(--leaf)); }
+.camp.camp-river { border-top-style: dashed; }
+.camp h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.3rem; font-weight: 400; color: var(--cc); }
+.camp-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 2px; background: var(--cc); color: #fff8ec; font-family: var(--brush); font-size: .95rem; }
+.camp-desc { margin: 0; font-size: .875rem; color: var(--body); }
+.camp-reps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.camp-rep { font: inherit; font-size: .8125rem; text-align: left; color: var(--ink); background: var(--leaf); border: 1px solid var(--cc); border-radius: 2px; padding: 2px 8px; cursor: pointer; }
+.camp-rep:hover, .camp-rep:focus-visible { background: var(--cc); color: var(--leaf); }
+.guide-sub { margin: 4px 0 0; font-size: 1.3rem; font-weight: 400; color: var(--seal); }
+.clashes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.clashes li { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--seal); }
+.clashes p { margin: 0; font-size: .875rem; }
+.clash-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.clash-pair .x { color: var(--seal); font-weight: 900; }
+.camp-tag { padding: 0 6px; border-radius: 2px; background: var(--cc); color: #fff8ec; font-size: .75rem; font-weight: 700; }
+.clash-more { font-size: .8125rem; color: var(--seal); }
+.guide-legend { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .8125rem; color: var(--muted); }
+.guide-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.guide-legend i { display: inline-block; font-style: normal; flex: none; }
+.lgd-zone { width: 24px; height: 14px; border-radius: 50%; border: 1.5px dashed var(--eco); background: color-mix(in srgb, var(--eco) 14%, transparent); }
+.lgd-clash { width: 24px; border-top: 2px solid var(--seal); }
+.lgd-flow { width: 24px; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--seal) 35%, transparent); }
+.lgd-gate { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 2px; background: var(--seal); color: #fff8ec; font-family: var(--brush); font-size: 12px; }
+@media (max-width: 760px) {
+  .map-guide { padding: 16px; }
+  .camps, .clashes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- v0.5 我们的理解（紧接标题）与通过学习我们知道了 ---------- */
+.d-understanding { padding: 14px 18px; background: color-mix(in srgb, var(--panel-c, var(--eco)) 6%, var(--leaf)); border-left: 3px solid var(--seal); }
+.d-understanding h3 { margin-top: 0; }
+.d-understanding p { margin: 0 0 .7em; line-height: 1.85; color: var(--ink); }
+.d-understanding p:last-child { margin-bottom: 0; }
+
+/* ---------- v0.6 山、亭的读图说明：沿用生态地图的版式，颜色取各自地图的主色 ---------- */
+.g-domain .camp, .g-domain .camp-tag { --cc: var(--domain); }
+.g-cog .camp, .g-cog .camp-tag { --cc: var(--cog); }
+.g-domain .camps, .g-cog .camps { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.g-domain .clash-pair .x, .g-cog .clash-pair .x { color: var(--muted); }
+.lgd-trail { width: 24px; border-top: 4px solid color-mix(in srgb, var(--domain) 55%, transparent); border-radius: 2px; }
+.lgd-corridor { width: 24px; height: 8px; border: 2px solid color-mix(in srgb, var(--cog) 55%, transparent); border-radius: 2px; }
+.lgd-edge { width: 24px; border-top: 1.5px solid var(--ink); opacity: .5; }
+.lgd-cross { width: 24px; border-top: 1.5px dashed var(--ink); opacity: .6; }
+.lgd-quest { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; background: var(--seal); color: #fff8ec; font-family: var(--brush); font-size: 11px; }
+.lgd-catseal { width: 16px; height: 16px; line-height: 14px; text-align: center; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--leaf); color: var(--ink); font-family: var(--brush); font-size: 10px; }

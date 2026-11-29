@@ -1,10 +1,10 @@
-网站版本：v0.3.1
+网站版本：v0.6
 本文件夹用于更新【已经发布、已经接好云服务】的网站：用这里的文件替换项目里的同名文件。
 不包含 backend.js —— 项目里现有的 backend.js（WorkBuddy 写好的云服务连接）必须保留，不能删除或替换。
 替换完成后，项目里除 backend.js 和 WorkBuddy 自己新增的云服务文件外，下列文件应与本清单完全一致（共 15 个）：
 
 文件	大小	SHA-256
-app.js	130567 字节	645042e4ad3b2e7d303f0e76c059a610d9112892101627d925975639f203f0a7
+app.js	144029 字节	ffb87d176b10818e3990c829659b7d19582486046a2af3d5bdf9e32a3b6da5ed
 assets/fonts/OFL-MaShanZheng.txt	4397 字节	d7bdb1cee215b689e23c2f95672a6084c790542170648267a55114103d756a08
 assets/fonts/OFL-NotoSerifSC.txt	4350 字节	5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6
 assets/fonts/OFL-ZhiMangXing.txt	4397 字节	10947328199e369a3e6b4a67e8e5507ed99d5bbb264a1f156415aa9b665e4d15
@@ -15,10 +15,10 @@ assets/img/jiangnan.jpg	146233 字节	eba6d8fd7b89000dc659a6fecdf0e657df21131747
 assets/img/linbu.jpg	104691 字节	67d3adec2ee6ed234b2bd44756413b401beddfbfc64cd7af6871f0c652dfcacc
 assets/img/xihu-panorama.jpg	212685 字节	06a2fc902fb280304f49c9cdf1468d211845e39ea25a157f522983538ac0259a
 assets/img/yebo.jpg	122394 字节	6433c79ecfeb7afba69ae9b6dbea3471ed11c7166ed935e0df69b3d37878d6b0
-core.js	10075 字节	9f809c0e23b0f916526977e692e0d4edef6f60b84cd38a3359f05e80173a6e2d
-data.js	110364 字节	91c7f072980d4ad2ee103e8d407ea088f762726d6aa131960dcc311100913dfd
+core.js	10434 字节	195c22e1d969426556b58dd76d8b2b442eef1978f43a6cd8bcf4a20df04318e2
+data.js	183244 字节	16e657e975a56a6973d9da0808d02568adfe7788e42357aa771e089decb143f9
 index.html	9111 字节	3937dfce824fa7971a314b0a2239b9a34e8fe9d1dd22956a36a521f20f4da784
-styles.css	96902 字节	a99cec46c9b4d8e2ea7d92fb098ef2791939cf569a4c9da9df67bc0417769d12
+styles.css	107029 字节	4bd49e1f05e7a42ddf9a371e76e95b6d79d00e259008a8cd44d2608f20c750e1
 
 旧版本中有、新版本已删除的文件（项目里如果还有，请删掉）：
 assets/img/yunshan.jpg
