@@ -14,6 +14,8 @@ D.nodes.forEach((n) => {
   (n.links || []).forEach((l) => { if (!ids.has(l.to)) errors.push(n.id + ' → ' + l.to + '：关联目标不存在'); if (!l.why) errors.push(n.id + ' → ' + l.to + '：缺少关联理由'); });
   (n.sources || []).forEach((s) => { if (!D.sources[s]) errors.push(n.id + '：来源 ' + s + ' 未定义'); });
   (n.facts || []).forEach((f) => { if (f.src && !D.sources[f.src]) errors.push(n.id + '：事实来源 ' + f.src + ' 未定义'); });
+  (n.learned || []).forEach((f) => { [f.src, f.src2].forEach((s) => { if (s && !D.sources[s]) errors.push(n.id + '：学习所得来源 ' + s + ' 未定义'); }); });
+  (n.flow || []).forEach((b) => b.steps.forEach((st) => { if (!ids.has(st.n)) errors.push(n.id + '：关系线经过的卡片 ' + st.n + ' 不存在'); }));
   (n.courseRows || []).forEach((r) => { if (!ids.has(r.concept)) errors.push(n.id + '：课程表关联 ' + r.concept + ' 不存在'); });
   (n.routes || []).forEach((r) => { if (!ids.has(r.start)) errors.push(n.id + '：路线入口 ' + r.start + ' 不存在'); });
 });

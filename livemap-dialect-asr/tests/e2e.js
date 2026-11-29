@@ -107,6 +107,13 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   check('flow step opens actor; actor lists its flows', (await page.evaluate(() => location.hash)) === '#n-e-datatang' && (await page.locator('#panel .flow-tag').count()) === 2);
   await page.locator('#panel .gate-chip').first().click(); await page.waitForTimeout(150);
   check('gate chip opens consent rule card', (await page.evaluate(() => location.hash)) === '#n-e-rule-consent');
+  // v0.5 新栏目：领域卡有“我们的理解”和“通过学习我们知道了”；认知卡九张不显示状态标记
+  await page.goto(B + '#n-d-tone'); await page.waitForSelector('#panelTitle'); await page.waitForTimeout(150);
+  const secs = await page.locator('#panel .d-sec > h3').allTextContents();
+  check('domain card shows understanding + learned, no unknowns', secs[0] === '我们的理解' && secs.includes('通过学习我们知道了') && !secs.includes('我们还不知道') && (await page.locator('#panel .learned .v-pending').count()) >= 1);
+  await page.goto(B + '#n-c-system'); await page.waitForSelector('#panelTitle'); await page.waitForTimeout(150);
+  check('plain cog card hides seal, status chips and draft notice', (await page.locator('#panel .d-seal').count()) === 0 && (await page.locator('#panel .d-head .chip.v-inferred, #panel .d-head .chip.draft').count()) === 0 && (await page.locator('#panel .notice.warn').count()) === 0 && (await page.locator('#panel .d-understanding p').count()) === 3);
+  await page.goto(B + '#eco'); await page.waitForSelector('.map-atlas .portal-cog');
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   await page.click('.map-atlas .portal-cog'); await page.waitForTimeout(700);
   check('scene portal leads to the cog garden map', (await page.evaluate(() => location.hash)) === '#cog' && (await page.locator('.map-atlas .scene-cog .sc-pond').count()) === 1);

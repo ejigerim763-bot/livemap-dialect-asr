@@ -1247,3 +1247,9 @@ main#view { overflow-x: clip; }
   .map-guide { padding: 16px; }
   .camps, .clashes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- v0.5 我们的理解（紧接标题）与通过学习我们知道了 ---------- */
+.d-understanding { padding: 14px 18px; background: color-mix(in srgb, var(--panel-c, var(--eco)) 6%, var(--leaf)); border-left: 3px solid var(--seal); }
+.d-understanding h3 { margin-top: 0; }
+.d-understanding p { margin: 0 0 .7em; line-height: 1.85; color: var(--ink); }
+.d-understanding p:last-child { margin-bottom: 0; }

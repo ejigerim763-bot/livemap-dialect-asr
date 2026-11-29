@@ -565,7 +565,7 @@
     function showNote(n) {
       clear(note);
       if (!n) { note.appendChild(h('p', { class: 'muted', text: focus ? '这是' + D.maps[focus].name + '在舆图上的一角。把鼠标移到地点上看简介，点击打开详情；淡色的是另外两张地图的地点，墨线连到它们。' : '把鼠标移到地点上看简介，点击打开详情；点“山、水、亭”大字进入整张地图。朱色虚线是主线。' })); return; }
-      note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: MAP_GLYPH[n.map] + ' · ' + catName(n) }), h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] })));
+      note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: MAP_GLYPH[n.map] + ' · ' + catName(n) }), (n.plain ? null : h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] }))));
       note.appendChild(h('b', { text: n.title }));
       note.appendChild(h('p', { text: n.oneLine }));
     }
@@ -959,7 +959,7 @@
     function showNote(n) {
       clear(note);
       if (!n) { note.appendChild(h('p', { class: 'muted', text: (m.layout === 'byCategory' ? '色块是各方势力的地盘，图签上的数字是势力编号；朱色线跨过地盘边界，线上写着碰撞方式。' : '卡片按由浅到深排在路线上。') + '把鼠标移到地点上看简介，点击打开详情；虚线通向另外两张地图。' + (FLOWS.some(function (f) { return f.map === key; }) ? '彩色的水流是' + catName(FLOWS[0]) + '，点开看它经过哪些势力；朱色“关”字印表示这一段要取得说话人同意。' : '') })); return; }
-      note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: CN_NUM[catIdx[n.cat]] + ' · ' + catName(n) }), h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] })));
+      note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: CN_NUM[catIdx[n.cat]] + ' · ' + catName(n) }), (n.plain ? null : h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] }))));
       note.appendChild(h('b', { text: n.title }));
       note.appendChild(h('p', { text: n.oneLine }));
     }
@@ -1226,7 +1226,7 @@
       function backFace(n) {
         var tn = termNames(n);
         return h('article', { class: 'card big back ' + n.map },
-          h('span', { class: 'card-seal seal-sm s-' + n.verify, 'aria-hidden': 'true', text: SEAL[n.verify] }),
+          (n.plain ? null : h('span', { class: 'card-seal seal-sm s-' + n.verify, 'aria-hidden': 'true', text: SEAL[n.verify] })),
           h('div', { class: 'card-top' }, h('span', { class: 'chip map-' + n.map, text: '背面 · ' + catName(n) })),
           h('div', { class: 'card-main' },
             h('h3', { text: n.title }),
@@ -1398,6 +1398,7 @@
   }
 
   function statusChips(n) {
+    if (n.plain) return [];
     return [
       h('span', { class: 'chip v-' + n.verify, text: VERIFY[n.verify] || '未标' }),
       h('span', { class: 'chip', text: LEVEL[n.level] || LEVEL.unset }),
@@ -1420,7 +1421,7 @@
     var lead = opts.big && !opts.front ? (n.what || (n.steps && n.steps.problem) || '') : '';
     var card = h('article', { class: 'card ' + n.map + (opts.big ? ' big' : '') + (opts.front ? ' front' : ''), dataset: { id: n.id }, id: opts.big ? null : 'card-' + n.id },
       opts.front ? h('span', { class: 'card-watermark', 'aria-hidden': 'true', text: MAP_GLYPH[n.map] }) : null,
-      h('span', { class: 'card-seal seal-sm s-' + n.verify, 'aria-hidden': 'true', text: SEAL[n.verify] }),
+      (n.plain ? null : h('span', { class: 'card-seal seal-sm s-' + n.verify, 'aria-hidden': 'true', text: SEAL[n.verify] })),
       h('div', { class: 'card-top' }, h('span', { class: 'chip map-' + n.map, text: catName(n) }), n.method ? h('span', { class: 'chip', text: '方法：' + n.method }) : null),
       h('div', { class: 'card-main' }, h('h3', { text: n.title }), h('p', { text: n.oneLine }),
         opts.front && n.terms && n.terms.length ? h('p', { class: 'card-tags' }, termNames(n).map(function (t) { return h('span', { class: 'term-tag', text: t }); })) : null,
@@ -1509,12 +1510,17 @@
 
     panelBody.appendChild(h('div', { class: 'panel-spine', 'aria-hidden': 'true' }, h('span', { class: 'brush', text: MAP_GLYPH[n.map] }), h('span', { class: 'spine-text', text: MAP_POETIC[n.map] })));
     panelBody.appendChild(h('div', { class: 'd-head' },
-      h('span', { class: 'd-seal seal-sm s-' + n.verify, text: SEAL[n.verify] }),
+      n.plain ? null : h('span', { class: 'd-seal seal-sm s-' + n.verify, text: SEAL[n.verify] }),
       h('div', { class: 'd-tags' }, h('span', { class: 'chip map-' + n.map, text: D.maps[n.map].name + ' · ' + catName(n) }), n.method ? h('span', { class: 'chip', text: '方法：' + n.method }) : null),
       h('h2', { id: 'panelTitle', tabindex: '-1', text: n.title }),
       h('p', { text: n.oneLine }),
       h('div', { class: 'd-tags' }, statusChips(n)),
-      n.draft ? h('p', { class: 'notice warn', text: '初稿：由 AI 协助起草，依据见“来源”，组员尚未复核。' }) : null));
+      n.draft && !n.plain ? h('p', { class: 'notice warn', text: '初稿：由 AI 协助起草，依据见“来源”，组员尚未复核。' }) : null));
+
+    // 我们的理解：组员自己的话，紧接标题
+    if (n.understanding && n.understanding.length) {
+      panelBody.appendChild(h('section', { class: 'd-sec d-understanding' }, h('h3', { text: '我们的理解' }), n.understanding.map(function (t) { return h('p', { text: t }); })));
+    }
 
     if (n.terms && n.terms.length) {
       panelBody.appendChild(h('section', { class: 'd-terms', 'aria-label': '本卡术语' },
@@ -1581,6 +1587,13 @@
       }))));
     }
     if (n.views && n.views.length) panelBody.appendChild(sec('我们的推测', h('ul', null, n.views.map(function (v) { return h('li', { text: v }); }))));
+    if (n.learned && n.learned.length) panelBody.appendChild(sec('通过学习我们知道了', h('ul', { class: 'facts learned' }, n.learned.map(function (f) {
+      var srcs = [f.src, f.src2].filter(function (k) { return k && D.sources[k]; }).map(function (k) { return D.sources[k]; });
+      return h('li', null, f.t, ' ', f.pending ? h('span', { class: 'chip v-pending', text: '待核实' }) : null,
+        srcs.length ? h('span', { class: 'src' }, '（来源：', srcs.map(function (x, i) {
+          return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
+        }), '）') : null);
+    }))));
     if (n.unknowns && n.unknowns.length) panelBody.appendChild(sec('我们还不知道', h('ul', null, n.unknowns.map(function (v) { return h('li', { text: v }); }))));
     if (n.learn && n.learn.length) panelBody.appendChild(sec('以后去哪里学', h('ul', null, n.learn.map(function (v) { return h('li', { text: v }); }))));
 
@@ -1599,7 +1612,9 @@
       })));
     }
 
-    var srcIds = (n.sources || []).filter(function (s) { return D.sources[s]; });
+    var srcIds = (n.sources || []).slice();
+    (n.learned || []).forEach(function (f) { [f.src, f.src2].forEach(function (k) { if (k && srcIds.indexOf(k) < 0) srcIds.push(k); }); });
+    srcIds = srcIds.filter(function (s) { return D.sources[s]; });
     panelBody.appendChild(sec('来源', srcIds.length ? h('ol', { class: 'src-list' }, srcIds.map(function (s) {
       var x = D.sources[s];
       return h('li', null, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.label }) : x.label);
@@ -1943,6 +1958,7 @@
     D.nodes.forEach(function (n) {
       (n.unknowns || []).forEach(function (u) { out.push({ n: n, kind: '还不知道', t: u }); });
       (n.facts || []).forEach(function (f) { if (f.verify === 'pending') out.push({ n: n, kind: '待核实', t: f.t }); });
+      (n.learned || []).forEach(function (f) { if (f.pending) out.push({ n: n, kind: '待核实', t: f.t }); });
     });
     return out;
   }
