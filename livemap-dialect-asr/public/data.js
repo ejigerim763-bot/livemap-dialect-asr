@@ -48,14 +48,22 @@
     ccf2022: { label: 'CCF 推荐目录 2022 年版（第三方整理页）', url: 'https://blog.laais.cn/ccf/' },
     yubaoNews: { label: '中国新闻网 2021-11-08：中国语言资源保护工程相关报道（转载自光明日报）', url: 'https://www.chinanews.com.cn/gn/2021/11-08/9604806.shtml' },
     gbt35273: { label: 'GB/T 35273-2020《信息安全技术 个人信息安全规范》附录 B（可在国家标准全文公开系统检索）', url: '' },
-    pipl: { label: '《中华人民共和国个人信息保护法》（2021 年）第二十八条', url: '' }
+    pipl: { label: '《中华人民共和国个人信息保护法》（2021 年）第二十八条', url: '' },
+    seedAsr: { label: 'Seed Team (ByteDance). Seed-ASR: Understanding Diverse Speech and Contexts with LLM-based Speech Recognition. arXiv:2407.04675, 2024-07', url: 'https://arxiv.org/abs/2407.04675' },
+    seedAsrDemo: { label: 'Seed-ASR 技术报告演示页（含多方言测试集样例）', url: 'https://bytedancespeech.github.io/seedasr_tech_report/' },
+    tencentAsrLog: { label: '腾讯云语音识别“产品动态”页（官方文档）', url: 'https://cloud.tencent.com/document/product/1093/46797' },
+    iflyHz: { label: '中华网 2022-06-29《讯飞输入法新增杭州话语音识别 启动方言传承计划》（转载财讯网，企业宣传稿性质）', url: 'https://tech.china.com/article/20220629/062022_1094856.html' },
+    iflyDialect: { label: '讯飞开放平台“方言大模型”接口文档', url: 'https://www.xfyun.cn/doc/spark/spark_slm_iat.html' },
+    datatangHz: { label: '数据堂产品页《248 小时中国杭州方言语音数据_朗读（手机）》', url: 'https://www.datatang.com/dataset/30' },
+    omniBlog: { label: 'Meta AI 博客 2025-11-10：Omnilingual ASR: Advancing Automatic Speech Recognition for 1,600+ Languages', url: 'https://ai.meta.com/blog/omnilingual-asr-advancing-automatic-speech-recognition/' },
+    omniRepo: { label: 'facebookresearch/omnilingual-asr（GitHub，语言列表见 src/omnilingual_asr/models/wav2vec2_llama/lang_ids.py）', url: 'https://github.com/facebookresearch/omnilingual-asr' }
   };
 
   var DATA = {
     meta: {
       siteName: '方言里的 AI 耳朵',
       topic: '方言语音识别：让机器听懂杭州话',
-      version: 'v0.3.1',
+      version: 'v0.4',
       group: '待填写',
       members: '待填写',
       course: '人工智能前沿与创新 · 大作业“三张活地图”',
@@ -83,13 +91,17 @@
         short: '生态',
         question: '谁在推动这个领域？技术、资源、商业和规则关系如何运转？',
         help: '看清数据、模型和平台从谁那里来，又流向谁，哪些关系已经证实、哪些只是推断。',
+        layout: 'byCategory', // 江流图上按势力分段排列（其他两张图按由浅到深）
         categories: [
-          { id: 'team', name: '研究团队', desc: '做出关键成果的研究团队' },
-          { id: 'company', name: '企业与产品', desc: '提供模型和服务的公司' },
+          { id: 'team', name: '学术与开源社区', desc: '发布数据集、基准和开源工具的大学与社区' },
+          { id: 'company', name: '国内大厂', desc: '把方言识别做成产品和云服务的公司' },
+          { id: 'vendor', name: '数据商', desc: '采集、标注并出售方言语音数据的公司' },
+          { id: 'intl', name: '国际基础模型', desc: '被国内团队拿来当起点的海外模型' },
           { id: 'platform', name: '开源平台与社区', desc: '存放、分享模型和数据的网站' },
+          { id: 'public', name: '媒体与公共工程', desc: '动员发音人、保存方言档案的公共力量' },
+          { id: 'rule', name: '说话人与规则', desc: '声音从谁那里来，又受什么规则保护' },
           { id: 'channel', name: '会议与信息渠道', desc: '新论文和新消息从哪里来' },
-          { id: 'rule', name: '公共资源与规则', desc: '数据能不能用、怎样用的规矩' },
-          { id: 'relation', name: '关系专题', desc: '把上面的参与者串成一条线' }
+          { id: 'relation', name: '交汇 · 关系线', desc: '几股势力相遇的地方：画成江流，而不是地点' }
         ]
       },
       cog: {
@@ -619,27 +631,33 @@
         map: 'eco',
         cat: 'company',
         draft: true,
-        title: '商用语音识别云服务',
-        oneLine: '按调用量计费的识别接口；在吴语基准上，测得的一款商用服务 CER 约 29%。',
+        title: '腾讯云语音识别',
+        oneLine: '闭源云接口，2021 年起列出杭州话；在公开的吴语基准上测得 CER 约 29%。',
         verify: 'checked',
         level: 'unset',
-        what: '许多企业把语音识别做成云端接口：上传音频，返回文字，按调用量计费。WenetSpeech-Wu 的排行表收录了腾讯云 ASR，在其吴语识别测试集上 CER 为 29.48%，优于多数未经吴语微调的开源模型，但明显不如用吴语数据训练的开源模型。',
-        why: '它体现了商业逻辑：谁付费、谁使用。也提示一个反直觉的现象：在小众方言上，专门训练的开源模型可能胜过通用商用服务。',
+        what: '许多企业把语音识别做成云端接口：上传音频，返回文字，按调用量计费，模型本身看不到。腾讯云的产品动态显示，2021 年 12 月它的识别接口新增 23 种方言，其中就有杭州话；2026 年 6 月又新增“吴语”等选项。另一边，WenetSpeech-Wu 的排行表收录了腾讯云 ASR：在吴语识别测试集上 CER 为 29.48%，优于多数未经吴语微调的开源模型，但明显不如用吴语数据训练的开源模型。',
+        why: '它同时出现在“闭源一侧”和“开源一侧”：产品说明里列着杭州话，学术基准又给它打了分。这是本图唯一一处两边相遇、能直接比较的地方。',
         facts: [
-          { t: '腾讯云 ASR 在 WenetSpeech-Wu-Bench ASR 测试集上 CER 为 29.48%。', src: 'wuRepo', verify: 'checked' }
+          { t: '腾讯云 ASR 在 WenetSpeech-Wu-Bench ASR 测试集上 CER 为 29.48%。', src: 'wuRepo', verify: 'checked' },
+          { t: '腾讯云产品动态：2021 年 12 月，语音识别产品新增四川话、武汉话、苏州话、杭州话等方言，合计支持 23 种方言。', src: 'tencentAsrLog', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '腾讯云产品动态：2026 年 6 月，16k_zh_en 引擎新增支持潮汕话、宁波话、无锡话、吴语。', src: 'tencentAsrLog', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
         ],
-        views: ['商用服务版本会更新，排行表只代表测试当时的结果。'],
-        unknowns: ['讯飞等其他厂商的方言识别能力如何？本组未查到同一基准下的数据。'],
-        terms: ['g-cer', 'g-bench'],
+        views: ['商用服务版本会更新，排行表只代表测试当时的结果。', '基准上的 29.48% 是吴语测试集（上海话、苏州话等）的整体成绩，不能说明它对杭州话识别得多好。'],
+        unknowns: ['它的杭州话识别准确率是多少？训练数据从哪里来（自采还是向数据商购买）？均未公开。'],
+        terms: ['g-cer', 'g-bench', 'g-open-weights', 'g-verifiable'],
         links: [
           { to: 'c-case-compare', rel: '依据', why: '作为比较中的一个参照点' },
-          { to: 'e-tongyi', rel: '竞争', why: '同一市场的竞争者（推断）', inferred: true }
+          { to: 'e-aslp', rel: '被评测', why: '吴语基准给它打了分：开源一方评测闭源一方' },
+          { to: 'e-tongyi', rel: '竞争', why: '同一市场的竞争者（推断）', inferred: true },
+          { to: 'e-iflytek', rel: '竞争', why: '都在产品说明里列出了杭州话（竞争关系是推断）', inferred: true },
+          { to: 'e-rel-coverage', rel: '交汇', why: '杭州话“被听见”的闭源一侧' }
         ],
-        sources: ['wuRepo'],
+        sources: ['wuRepo', 'tencentAsrLog'],
         history: [
           { v: 'v0.1', note: '创建' },
           { v: 'v0.2', note: '改写为入门说法' },
-          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' }
+          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' },
+          { v: 'v0.4', note: '从“商用云服务”泛称改为具体的腾讯云；补充其杭州话支持' }
         ]
       },
       {
@@ -675,7 +693,7 @@
       {
         id: 'e-openai',
         map: 'eco',
-        cat: 'company',
+        cat: 'intl',
         draft: true,
         title: 'OpenAI（Whisper）',
         oneLine: '发布 Whisper 并以 MIT 许可证开源权重，使它成为许多方言微调工作的起点。',
@@ -690,13 +708,15 @@
         terms: ['g-license', 'g-finetune', 'g-pretrained'],
         links: [
           { to: 'd-whisper', rel: '发布', why: '发布 Whisper' },
-          { to: 'e-aslp', rel: '被采用', why: 'Whisper-medium 被微调为 Whisper-medium-Wu' }
+          { to: 'e-aslp', rel: '被采用', why: 'Whisper-medium 被微调为 Whisper-medium-Wu' },
+          { to: 'e-meta', rel: '同类', why: '另一家开放权重的国际多语种模型' }
         ],
         sources: ['whisperPaper', 'whisperRepo'],
         history: [
           { v: 'v0.1', note: '创建' },
           { v: 'v0.2', note: '改写为入门说法' },
-          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' }
+          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' },
+          { v: 'v0.4', note: '归入“国际基础模型”' }
         ]
       },
       {
@@ -704,28 +724,30 @@
         map: 'eco',
         cat: 'rule',
         draft: true,
-        title: '声纹是敏感个人信息：录音、同意与公开',
-        oneLine: '声音可以识别出说话人是谁，采集和公开录音都需要说明用途并取得同意。',
+        title: '个人信息保护规则：声纹与单独同意',
+        oneLine: '规则不是一股势力，而是每一条采集录音的线上都要过的“关”：声纹属于敏感个人信息。',
         verify: 'checked',
         level: 'unset',
-        what: '如果以后要录制他人说杭州话，即使只是课程作业，也应做到：说明用途、只采集必要内容、不公开原始录音、允许对方随时撤回同意。下面两条规定说明，声纹在国内属于需要特别保护的个人生物识别信息。',
-        why: '把“规则与责任”从抽象概念落到本组可能采取的一个具体行动上。',
+        what: '在生态地图上，这张卡画成每一条“采集录音”关系线上的朱色“关”字印：研究团队收集网上视频、平台众包录音、媒体公益招募、数据商付费采集，都要经过它。点任意一个“关”字印都会回到这里。下面两条规定说明，声纹在国内属于需要特别保护的个人生物识别信息。如果以后本组要录他人说杭州话，即使只是课程作业，也应做到：说明用途、只采集必要内容、不公开原始录音、允许对方随时撤回同意。',
+        why: '规则本身不采集、不训练，却决定了其他每一股势力能怎样拿到声音；把它画成“关”，比画成一个地点更接近它在生态里的位置。',
         facts: [
           { t: '《个人信息保护法》第二十八条把“生物识别”信息列为敏感个人信息，处理这类信息要有特定目的和充分必要性，并取得单独同意。', src: 'pipl', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-09，待组员复核）' },
           { t: '国家标准 GB/T 35273-2020 附录 B 在“个人生物识别信息”里明确列出了声纹。', src: 'gbt35273', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-09，待组员复核）' }
         ],
         views: ['课程作业录几句话要不要签书面同意书，上面两条没有直接回答。本组打算按最稳妥的方式做：书面说明用途、取得同意、不公开原始录音（这是本组的做法，不是法律结论）。'],
         unknowns: ['需要书面同意书吗？学校对课程中的人类被试有无规定？'],
-        terms: ['g-sensitive-pi'],
+        terms: ['g-sensitive-pi', 'g-consent'],
         links: [
           { to: 'd-task-hz', rel: '约束', why: '典型任务的测试录音要先取得说话人同意' },
+          { to: 'e-speakers', rel: '保护', why: '规则保护的是说话人本人' },
           { to: 'e-yubao', rel: '相关', why: '同属数据使用规则' }
         ],
         sources: ['pipl', 'gbt35273'],
         history: [
           { v: 'v0.1', note: '创建' },
           { v: 'v0.2', note: '改写为入门说法' },
-          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' }
+          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' },
+          { v: 'v0.4', note: '从单独的命题改为采集关系线上的“关卡”' }
         ]
       },
       {
@@ -804,7 +826,9 @@
           { to: 'd-wenetspeech-wu', rel: '发布', why: '发布吴语数据集与基准' },
           { to: 'd-finetune', rel: '提供', why: '发布了 Whisper-medium-Wu 等微调模型' },
           { to: 'e-hf', rel: '依赖', why: '通过 Hugging Face 分发数据与模型' },
-          { to: 'e-interspeech', rel: '发表于', why: '语音领域研究的主要发表渠道之一（推断）', inferred: true }
+          { to: 'e-interspeech', rel: '发表于', why: '语音领域研究的主要发表渠道之一（推断）', inferred: true },
+          { to: 'e-wenet-community', rel: '合作', why: '共同开发 WeNet，并以 WenetSpeech 之名发布方言数据集' },
+          { to: 'e-speakers', rel: '收集', why: '从网上公开视频、节目中收集吴语语音', gate: true }
         ],
         sources: ['wuPaper', 'wuRepo'],
         history: [
@@ -816,7 +840,7 @@
       {
         id: 'e-yubao',
         map: 'eco',
-        cat: 'rule',
+        cat: 'public',
         draft: true,
         title: '中国语言资源保护工程',
         oneLine: '国家组织的方言调查与音像采录工程；它是文化档案，不等于可用的训练数据。',
@@ -924,27 +948,45 @@
         map: 'eco',
         cat: 'relation',
         draft: true,
-        title: '关系专题：谁的方言被“听见”',
-        oneLine: '数据最多的次方言最先被做好；杭州话在测试集里没有单列。',
+        title: '关系线：杭州话被谁“听见”了',
+        oneLine: '闭源产品宣称能听懂杭州话，公开基准里却没有杭州话：听见了，但外人无法核验。',
         verify: 'checked',
         level: 'unset',
-        what: '一个具体的观察：WenetSpeech-Wu 覆盖八种吴语次方言，但基准的识别测试集只包含上海话、苏州话和与普通话混说的语音。论文也承认数据在各次方言之间分布不均，可能削弱模型对数据较少的次方言的泛化能力。也就是说，排行表上的好成绩，主要说明的是上海话和苏州话。',
-        why: '这里是“技术逻辑”（数据决定能力）与“规则与责任”（谁被技术服务）的交汇，也直接决定了本组典型任务的难度。',
+        what: '原来的观察只看了开源一侧：WenetSpeech-Wu 覆盖八种吴语次方言，但基准的识别测试集只有上海话、苏州话和与普通话混说的语音；“覆盖语言最多”的 Meta Omnilingual ASR 也没有吴语。把闭源一侧也画进来，结论就变了：腾讯云 2021 年、讯飞输入法 2022 年都已列出杭州话，数据堂还在出售 248 小时杭州方言数据。杭州话并没有被完全忽略，它被商业产品“听见”了；只是这些产品的成绩没有公开基准可以检验。这条线把两岸画成一条江：左岸是宣称支持杭州话的闭源产品，右岸是能被核验、但没有杭州话的公开基准。',
+        why: '这是整张生态地图的结论，也改写了本站主线里“测试集里没有杭州话”这句话的含义：问题不只是数据少，而是数据在谁手里、成绩能不能被别人检验。',
+        flow: [
+          { name: '闭源一岸：宣称支持杭州话', steps: [
+            { n: 'e-datatang', note: '出售 248 小时杭州方言数据' },
+            { n: 'e-iflytek', note: '2022 年输入法加入杭州话' },
+            { n: 'e-cloud-asr', note: '2021 年接口列出杭州话' },
+            { n: 'e-seed', note: '内部方言测试集含吴语' }
+          ] },
+          { name: '开源一岸：可核验，但没有杭州话', steps: [
+            { n: 'e-aslp', note: '吴语基准只测上海话、苏州话' },
+            { n: 'e-hf', note: '基准与模型公开托管' },
+            { n: 'e-meta', note: '1600 多种语言里没有吴语' }
+          ] }
+        ],
         facts: [
           { t: 'Bench 的 ASR 测试集包括上海话、苏州话和与普通话混说的语音。', src: 'wuRepo', verify: 'checked' },
-          { t: '论文局限部分指出，各次方言与领域的数据分布不完全平衡，可能影响对较少代表的变体的泛化。', src: 'wuPaper', verify: 'checked' }
+          { t: '论文局限部分指出，各次方言与领域的数据分布不完全平衡，可能影响对较少代表的变体的泛化。', src: 'wuPaper', verify: 'checked' },
+          { t: '腾讯云产品动态：2021 年 12 月新增的 23 种方言中包括杭州话。', src: 'tencentAsrLog', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '2022 年 6 月的报道称，讯飞输入法新版加入杭州话识别。', src: 'iflyHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: 'Meta Omnilingual ASR 的语言列表里没有吴语（wuu）。', src: 'omniRepo', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
         ],
-        unknowns: ['使用人数较少的次方言，未来有没有人愿意投入采集？谁来承担成本？'],
-        terms: ['g-subdialect', 'g-generalize', 'g-low-resource'],
+        views: ['“听见”和“听准”是两回事：产品说明里列出杭州话，只说明厂商宣称支持，不说明识别得有多准。', '闭源产品没有公开杭州话成绩，可能是商业保密，也可能是效果还不够好拿出来。两种解释本组都无法排除。'],
+        unknowns: ['有没有办法在不违反服务条款的前提下，用同一批杭州话录音分别测试几家闭源服务？需要多少录音、取得谁的同意？', '使用人数较少的次方言，未来有没有人愿意投入采集？谁来承担成本？'],
+        terms: ['g-subdialect', 'g-generalize', 'g-low-resource', 'g-open-weights', 'g-verifiable'],
         links: [
           { to: 'd-wenetspeech-wu', rel: '依据', why: '观察来自该数据集的统计' },
           { to: 'c-case-boundary', rel: '分析', why: '认知地图中的边界检查' }
         ],
-        sources: ['wuRepo', 'wuPaper'],
+        sources: ['wuRepo', 'wuPaper', 'tencentAsrLog', 'iflyHz', 'datatangHz', 'omniRepo'],
         history: [
           { v: 'v0.1', note: '创建' },
           { v: 'v0.2', note: '改写为入门说法' },
-          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' }
+          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' },
+          { v: 'v0.4', note: '从“关系专题”卡片改为关系线；加入闭源一侧，结论随之修改' }
         ]
       },
       {
@@ -952,17 +994,37 @@
         map: 'eco',
         cat: 'relation',
         draft: true,
-        title: '关系专题：方言数据从哪里来，流向哪里',
-        oneLine: '公开视频 → 自动标注 → 开源数据集 → 开源模型 → 再用来标注新数据。',
+        title: '关系线：方言录音的三条河道',
+        oneLine: '同一种声音，可以经由公开视频、公益招募或付费采集，流进开源数据集或闭源产品。',
         verify: 'checked',
         level: 'unset',
-        what: '以 WenetSpeech-Wu 为例画出一条关系链：一、方言使用者和内容创作者在网上发布新闻、Vlog、广播剧等（提供原始语音）；二、研究团队收集这些语音，用已有识别系统自动转写（依赖已有模型）；三、发布数据集和基准（托管于开源平台）；四、其他团队用这些数据微调 Whisper 等模型（采用）；五、更好的模型又可以用来标注更多数据（循环）。',
-        why: '这是生态地图的“技术逻辑”和“规则与责任”两条维度在本选题上的交汇点。',
+        what: '原来只画了一条链（以 WenetSpeech-Wu 为例）：一、方言使用者和内容创作者在网上发布新闻、Vlog、广播剧等；二、研究团队收集这些语音，用已有识别系统自动转写；三、发布数据集和基准，托管于开源平台；四、其他团队用这些数据微调 Whisper 等模型；五、更好的模型又可以用来标注更多数据（循环）。现在把它扩成三条河道：开源河道就是上面这条；招募河道是媒体与企业联合，向公众征集杭州话录音；商品河道是数据商付费请本地人照稿朗读，再把数据卖给 AI 公司。三条河道的源头都是说话人，每条都要过“个人信息保护”这一关。',
+        why: '这是生态地图里技术逻辑（数据决定能力）、商业逻辑（谁付费、谁受益）和规则与责任（谁同意了什么）三条维度的交汇点。',
+        flow: [
+          { name: '开源河道', steps: [
+            { n: 'e-speakers' },
+            { n: 'e-aslp', note: '收集公开视频，自动转写', gate: true },
+            { n: 'e-wenet-community', note: '以 WenetSpeech 之名发布' },
+            { n: 'e-hf', note: '数据集与模型公开托管' }
+          ] },
+          { name: '招募河道', steps: [
+            { n: 'e-speakers' },
+            { n: 'e-zjstv', note: '扫码应征“杭州乡音发音人”', gate: true },
+            { n: 'e-iflytek', note: '用于输入法方言识别（推断）', inferred: true }
+          ] },
+          { name: '商品河道', steps: [
+            { n: 'e-speakers' },
+            { n: 'e-datatang', note: '付费照稿朗读，人工校对', gate: true },
+            { n: 'e-cloud-asr', note: '卖给 AI 公司（买家未公开，推断）', inferred: true }
+          ] }
+        ],
         facts: [
           { t: 'WenetSpeech-Wu 的数据领域包括新闻、文化、Vlog、娱乐、教育、播客、评论、访谈、广播剧、音乐节目、有声书。', src: 'wuPaper', verify: 'checked' },
-          { t: '论文自述许多标注由自动或半自动流水线生成。', src: 'wuPaper', verify: 'checked' }
+          { t: '论文自述许多标注由自动或半自动流水线生成。', src: 'wuPaper', verify: 'checked' },
+          { t: '讯飞输入法联合中国蓝TV发起“寻找杭州乡音发音人”活动，参与者扫码即可在小程序上参与录音。', src: 'iflyHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '数据堂的杭州方言数据由 370 名杭州本地发音人照稿朗读录制，产品页称“经多家 AI 公司验证”。', src: 'datatangHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
         ],
-        views: ['第五步“循环”是本组根据流水线结构作出的推断，论文中没有直接这样表述。'],
+        views: ['第五步“循环”是本组根据流水线结构作出的推断，论文中没有直接这样表述。', '招募河道和商品河道的最后一段（录音最终进了哪个模型、卖给了哪家公司）都没有公开记录，图上用虚线表示推断。'],
         unknowns: ['原始内容的创作者是否知道自己的声音进入了训练数据？论文对版权与授权的说明待阅读。'],
         terms: ['g-pseudo', 'g-finetune', 'g-bench'],
         links: [
@@ -972,11 +1034,267 @@
           { to: 'e-openai', rel: '参与者', why: '第四步被微调的模型来源' },
           { to: 'e-yubao', rel: '对照', why: '另一种数据来源：有组织的调查采录' }
         ],
-        sources: ['wuPaper'],
+        sources: ['wuPaper', 'iflyHz', 'datatangHz'],
         history: [
           { v: 'v0.1', note: '创建' },
           { v: 'v0.2', note: '改写为入门说法' },
-          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' }
+          { v: 'v0.3', note: '改为中等难度的说法，恢复必要术语' },
+          { v: 'v0.4', note: '从“关系专题”卡片改为关系线，由一条链扩为三条河道' }
+        ]
+      },
+      {
+        id: 'e-wenet-community',
+        map: 'eco',
+        cat: 'team',
+        draft: true,
+        title: 'WeNet 开源社区（出门问问 × 西工大）',
+        oneLine: '企业和高校合办的开源语音社区；WenetSpeech 系列方言数据集都以它的名字发布。',
+        verify: 'checked',
+        level: 'unset',
+        what: 'WeNet 是一个面向生产的端到端语音识别工具包，最早由出门问问（Mobvoi）和西北工业大学 ASLP 实验室共同开发，作者单位里同时署名“WeNet 开源社区”。后来的 WenetSpeech 系列数据集（普通话、粤语、川渝话、吴语）都沿用了这个名字，WenetSpeech-Wu 的作者里也有两位署名 WeNet 开源社区。',
+        why: '它是学术和企业之间的一座桥：同一批人既在公司做产品，又在开源社区发数据。看懂它，才能看懂“开源学术派”为什么不只属于大学。',
+        facts: [
+          { t: 'WeNet 论文的作者单位包括西北工业大学 ASLP 实验室、出门问问（Mobvoi Inc.）和 WeNet 开源社区。', src: 'wenet', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: 'WenetSpeech-Wu 论文中，张彬彬（Binbin Zhang）和朱鹏程（Pengcheng Zhu）的单位署名为 WeNet 开源社区。', src: 'wuPaper', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['社区成员同时在企业和高校任职，这种“一人两边”的结构可能让开源数据更贴近产品需求。这是推断。'],
+        unknowns: ['WeNet 开源社区怎样运作、经费从哪里来？未查到说明。'],
+        terms: ['g-e2e', 'g-license', 'g-open-weights'],
+        links: [
+          { to: 'd-wenet', rel: '开发', why: 'WeNet 工具包本身' },
+          { to: 'e-aishell', rel: '合作', why: '共同署名 WenetSpeech-Wu' },
+          { to: 'e-hf', rel: '依赖', why: '数据集与模型托管在 Hugging Face' }
+        ],
+        sources: ['wenet', 'wenetRepo', 'wuPaper'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-kespeech-team',
+        map: 'eco',
+        cat: 'team',
+        draft: true,
+        title: '贝壳与清华大学（KeSpeech）',
+        oneLine: '房产平台发动经纪人录方言，与清华合作发布 KeSpeech；只收官话次方言，不含吴语。',
+        verify: 'checked',
+        level: 'unset',
+        what: 'KeSpeech 是 2021 年发表在 NeurIPS 数据集赛道的开源语音数据集：约 1542 小时、27237 位说话人、来自 34 个城市。录音不是从网上收集的，而是通过贝壳的房产交易平台，把录音任务推送给出生在目标城市的经纪人，请他们用熟悉的方言朗读。合作方是清华大学。',
+        why: '它展示了另一种数据来源：企业利用自己平台上的人群做众包。和收集网上视频、向数据商购买相比，这条路线的每位说话人都是平台上可联系到的人。',
+        facts: [
+          { t: 'KeSpeech 包含约 1542 小时语音、27237 位说话人、34 个城市，涵盖标准普通话和 8 种官话次方言。', src: 'kespeech', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '论文作者单位为贝壳（Beike）和清华大学；录音由贝壳平台上的经纪人众包完成。', src: 'kespeech', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '8 种次方言都属于官话（如西南官话、中原官话、江淮官话），不包括吴语。', src: 'kespeech', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '数据集对学术用途免费。', src: 'kespeech', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['房产经纪人这个群体的年龄和职业比较集中，数据可能偏向这类说话人。这是推断。'],
+        unknowns: ['论文怎样向经纪人说明录音用途、是否取得同意？待阅读原文相关章节。'],
+        terms: ['g-crowdsource', 'g-subdialect', 'g-license'],
+        links: [
+          { to: 'd-kespeech', rel: '发布', why: '发布 KeSpeech 数据集' },
+          { to: 'e-speakers', rel: '众包', why: '通过平台向经纪人派发录音任务', gate: true },
+          { to: 'e-aslp', rel: '对照', why: '两种开源数据集：众包朗读与网络收集' }
+        ],
+        sources: ['kespeech'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-iflytek',
+        map: 'eco',
+        cat: 'company',
+        draft: true,
+        title: '科大讯飞（讯飞输入法 · 方言大模型）',
+        oneLine: '较早把方言做进输入法的公司；2022 年加入杭州话，并和中国蓝TV公开招募杭州话发音人。',
+        verify: 'checked',
+        level: 'unset',
+        what: '2022 年 6 月的报道称，讯飞输入法新版加入杭州话识别，同时联合中国蓝TV发起“寻找杭州乡音发音人”活动。讯飞开放平台现在提供“方言大模型”接口，文档写明支持 202 种方言免切换。它的模型和训练数据都不公开。',
+        why: '在“杭州话有没有被机器听见”这个问题上，讯飞是一个直接的反例：商业产品早已宣称支持杭州话。但它的准确率没有放到公开基准上，外人无法核验。',
+        facts: [
+          { t: '2022 年 6 月的报道称，讯飞输入法 Android 和 iOS 新版加入杭州话识别，并联合中国蓝TV发起“寻找杭州乡音发音人”活动。', src: 'iflyHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '讯飞开放平台“方言大模型”文档写明支持普通话、简单英语和 202 种方言免切换。', src: 'iflyDialect', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['第一条来自转载的企业宣传稿，只能说明“宣称支持”，不能说明识别得有多准。'],
+        unknowns: ['讯飞的杭州话识别准确率是多少？用什么数据训练？在 WenetSpeech-Wu-Bench 上会是什么成绩？均未公开或未查到。'],
+        terms: ['g-open-weights', 'g-verifiable'],
+        links: [
+          { to: 'e-zjstv', rel: '合作', why: '联合招募杭州话发音人' },
+          { to: 'e-seed', rel: '竞争', why: '都在做大模型方言识别（推断）', inferred: true },
+          { to: 'e-rel-coverage', rel: '交汇', why: '杭州话“被听见”的闭源一侧' }
+        ],
+        sources: ['iflyHz', 'iflyDialect'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-seed',
+        map: 'eco',
+        cat: 'company',
+        draft: true,
+        title: '字节跳动 Seed 团队（Seed-ASR）',
+        oneLine: '基于大语言模型的识别模型；技术报告的多方言测试样例里有吴语。',
+        verify: 'checked',
+        level: 'unset',
+        what: 'Seed-ASR 是字节跳动 Seed 团队 2024 年发布技术报告的语音识别模型：把语音表示和上下文信息一起输入大语言模型来转写。技术报告的演示页列出了“多方言测试集”的样例，其中有吴语（Wuu）、粤语、四川话等。',
+        why: '它代表“大模型”路线进入方言识别。与 WenetSpeech-Wu 相比，它的训练数据和测试集都在公司内部，这正是开源与闭源之间“能不能核验”的差别。',
+        facts: [
+          { t: 'Seed-ASR 技术报告以 arXiv:2407.04675 公开，署名 ByteDance。', src: 'seedAsr', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '技术报告演示页的“多方言测试集”样例包括吴语（Wuu）、粤语、四川话等方言。', src: 'seedAsrDemo', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['报告中的方言成绩来自公司自己的测试集，本组无法核验；测试集里有没有杭州话也无从得知。', '模型权重没有开放下载（本组未找到下载入口，待核实）。'],
+        unknowns: ['Seed-ASR 与火山引擎、豆包的线上服务是什么关系？未查到一手说明。'],
+        terms: ['g-open-weights', 'g-verifiable', 'g-same-source'],
+        links: [
+          { to: 'e-tongyi', rel: '竞争', why: '同为大厂的大模型语音识别（推断）', inferred: true },
+          { to: 'e-rel-coverage', rel: '交汇', why: '闭源一侧：内部测试集里有吴语' }
+        ],
+        sources: ['seedAsr', 'seedAsrDemo'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-datatang',
+        map: 'eco',
+        cat: 'vendor',
+        draft: true,
+        title: '数据堂：方言语音数据商',
+        oneLine: '出售现成的杭州方言数据：248 小时、370 位杭州本地发音人；买家是谁不公开。',
+        verify: 'checked',
+        level: 'unset',
+        what: '数据商替 AI 公司采集、标注语音数据，或者出售整理好的“成品数据集”。数据堂网站上有一套《248 小时中国杭州方言语音数据（朗读，手机）》：370 位杭州本地人，每人约 500 句口语化句子，文本经人工校对。同类公司还有海天瑞声、Magic Data 等。',
+        why: '这张卡改写了本站原来的判断：“杭州话数据很少”只对公开数据成立。杭州话数据是存在的，只是作为商品进了付费买家的模型，而没有进公开基准。',
+        facts: [
+          { t: '数据堂产品页：248 小时杭州方言朗读数据，共 370 名发音人，每人约 500 句，录音人员均为杭州本地人。', src: 'datatangHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '同一产品页标明男性发音人占 17%，句准确率 95%；录音设备为安卓和苹果手机。', src: 'datatangHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '产品页称“经多家 AI 公司验证”，并声明遵循 GDPR、CCPA、PIPL。', src: 'datatangHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['按产品页的数字，发音人以女性为主，且是照稿朗读而不是自然对话，和真实场景里的杭州话有差距。这是本组根据产品页参数作出的判断。'],
+        unknowns: ['哪些公司买过这套数据？价格多少？发音人签的同意书写了什么用途？均未公开。'],
+        terms: ['g-crowdsource', 'g-consent', 'g-label'],
+        links: [
+          { to: 'e-speakers', rel: '采集', why: '付费请杭州本地人照稿朗读', gate: true },
+          { to: 'e-cloud-asr', rel: '供给', why: '可能的买家之一（未查到交易记录，推断）', inferred: true },
+          { to: 'e-aishell', rel: '同行', why: '同为语音数据公司' },
+          { to: 'e-rel-coverage', rel: '交汇', why: '杭州话数据存在，但是商品' }
+        ],
+        sources: ['datatangHz'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-aishell',
+        map: 'eco',
+        cat: 'vendor',
+        draft: true,
+        title: '希尔贝壳 AISHELL：参与开源的数据公司',
+        oneLine: '一家语音数据公司，同时是 WenetSpeech-Wu 的合作署名单位。',
+        verify: 'checked',
+        level: 'unset',
+        what: '北京希尔贝壳科技（AISHELL）是一家语音数据公司。WenetSpeech-Wu 论文有两位作者（Xin Xu、Hui Bu）署名该公司。常用的中文识别测试集 AISHELL-1 也与它同名，WeNet 论文就在 AISHELL-1 上报告实验结果。',
+        why: '它说明“数据商”和“开源学术派”并不对立：同一家公司可以一边经营数据、一边参与开源基准建设。',
+        facts: [
+          { t: 'WenetSpeech-Wu 论文作者中，Xin Xu 与 Hui Bu 的单位为 Beijing AISHELL Technology Co., Ltd.。', src: 'wuPaper', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: 'WeNet 论文在 AISHELL-1 数据集上报告实验结果。', src: 'wenet', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: 'AISHELL-1 由希尔贝壳公司发布并开源。', verify: 'pending' }
+        ],
+        views: ['公司参与开源的动机可能是建立行业标准、展示数据能力。这是常见解释，对 AISHELL 是否成立没有直接证据。'],
+        unknowns: ['它在 WenetSpeech-Wu 里具体负责哪部分（采集、标注还是质检）？论文分工待阅读。'],
+        terms: ['g-label', 'g-bench'],
+        links: [
+          { to: 'e-aslp', rel: '合作', why: '共同署名 WenetSpeech-Wu' },
+          { to: 'e-wenet-community', rel: '合作', why: '共同署名 WenetSpeech-Wu' }
+        ],
+        sources: ['wuPaper', 'wenet'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-meta',
+        map: 'eco',
+        cat: 'intl',
+        draft: true,
+        title: 'Meta FAIR（Omnilingual ASR）',
+        oneLine: '号称支持 1600 多种语言的开源识别模型；语言列表里有粤语、闽东话，没有吴语。',
+        verify: 'checked',
+        level: 'unset',
+        what: '2025 年 11 月，Meta 的基础人工智能研究团队（FAIR）发布 Omnilingual ASR，称能识别 1600 多种语言，其中约 500 种此前从未被 AI 转写过。本组查了它代码仓库里的语言列表：汉语方面有普通话、粤语、闽东话、莆仙话、闽南语和客家话，没有吴语（ISO 代码 wuu）。',
+        why: '覆盖语言最多的国际模型也没有吴语，说明一种方言能不能被支持，取决于有没有人收集它的数据，而不只是模型够不够大。',
+        facts: [
+          { t: 'Meta 博客称 Omnilingual ASR 支持 1600 多种语言，包括 500 种此前从未被 AI 转写的低资源语言。', src: 'omniBlog', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '代码仓库语言列表中的汉语变体为 cmn（普通话）、yue（粤语）、cdo（闽东话）、cpx（莆仙话）、nan（闽南语）、hak（客家话），没有 wuu（吴语）。', src: 'omniRepo', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['它是开放权重的模型，任何人都可以拿杭州话录音去测它；这一点比闭源服务更容易核验。'],
+        unknowns: ['它的零样本模型能否听懂没训练过的吴语？没有测试数据。'],
+        terms: ['g-low-resource', 'g-open-weights', 'g-pretrained'],
+        links: [
+          { to: 'e-openai', rel: '同类', why: '另一家开放权重的国际多语种模型' },
+          { to: 'e-rel-coverage', rel: '交汇', why: '开源一侧：1600 多种语言里没有吴语' }
+        ],
+        sources: ['omniBlog', 'omniRepo'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-zjstv',
+        map: 'eco',
+        cat: 'public',
+        draft: true,
+        title: '中国蓝TV（浙江广电）',
+        oneLine: '省级广电的新媒体平台；2022 年和讯飞一起向公众招募杭州话发音人。',
+        verify: 'checked',
+        level: 'unset',
+        what: '2022 年，讯飞输入法与中国蓝TV发起“寻找杭州乡音发音人”活动：参与者扫码进入小程序，就能听、录、分享杭州话。报道把它和讯飞的“方言保护计划”“方言传承计划”放在一起宣传。',
+        why: '媒体在这里扮演“动员者”：它不做模型，却能接触到大量会说杭州话的普通人，把公益传播变成录音征集的入口。',
+        facts: [
+          { t: '讯飞输入法联合中国蓝TV发起“寻找杭州乡音发音人”活动，参与者扫码即可在小程序上参与录音。', src: 'iflyHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '中国蓝TV 是浙江广播电视集团旗下的新媒体平台。', verify: 'pending' }
+        ],
+        views: ['以“方言保护”名义征集的录音，是否也用来训练商业模型？报道没有说明，本组只能存疑。'],
+        unknowns: ['活动征集了多少条录音？参与者同意的协议里写了什么用途？'],
+        terms: ['g-crowdsource', 'g-consent'],
+        links: [
+          { to: 'e-iflytek', rel: '合作', why: '联合招募杭州话发音人' },
+          { to: 'e-speakers', rel: '招募', why: '向公众征集杭州话录音', gate: true },
+          { to: 'e-yubao', rel: '对照', why: '同样打着方言保护的旗号：一个是国家存档，一个是企业活动' }
+        ],
+        sources: ['iflyHz'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
+        ]
+      },
+      {
+        id: 'e-speakers',
+        map: 'eco',
+        cat: 'rule',
+        draft: true,
+        title: '说话人：视频作者、志愿者与付费发音人',
+        oneLine: '所有数据最初都来自他们；同一种声音可能经由视频、众包或数据商，进入完全不同的模型。',
+        verify: 'checked',
+        level: 'unset',
+        what: '生态地图里最容易被忽略的一方。他们的声音至少通过三条路进入模型：一是自己发布的视频、节目被研究团队收集（WenetSpeech-Wu）；二是应征公益活动或平台任务录音（讯飞与中国蓝TV、贝壳的 KeSpeech）；三是作为数据商的付费发音人（数据堂）。三条路上，他们知道多少、同意了什么，差别很大。会说老派杭州话的人，多是老年人。',
+        why: '把“声纹是敏感个人信息”从一条规定变成具体的人：规则保护的是他们。本组的典型任务如果要录杭州话，录音也要从他们这里来。',
+        facts: [
+          { t: 'WenetSpeech-Wu 的数据领域包括新闻、Vlog、播客、访谈、广播剧等网络内容。', src: 'wuPaper', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: '数据堂杭州方言数据的 370 名发音人均为杭州本地人。', src: 'datatangHz', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' },
+          { t: 'KeSpeech 的录音来自贝壳平台上的经纪人，按出生城市挑选。', src: 'kespeech', verify: 'checked', check: '第一轮核实已完成（AI 协助核查，2026-11-29，待组员复核）' }
+        ],
+        views: ['三条路上“同意”的含义不同：付费发音人签过协议；公益活动参与者未必清楚录音的后续用途；视频作者大多不知道自己的声音进了训练集。这是本组的推断。'],
+        unknowns: ['年纪大的杭州话使用者，是否理解“声纹是敏感个人信息”？怎样向他们说明才算充分？'],
+        terms: ['g-sensitive-pi', 'g-consent', 'g-crowdsource'],
+        links: [
+          { to: 'e-rule-consent', rel: '受保护', why: '个人信息保护规则约束每一条采集' },
+          { to: 'd-task-hz', rel: '提供', why: '本组典型任务的录音也要从他们这里来' },
+          { to: 'e-rel-data-loop', rel: '源头', why: '三条河道的共同源头' }
+        ],
+        sources: ['wuPaper', 'datatangHz', 'kespeech'],
+        history: [
+          { v: 'v0.4', note: '创建（生态地图按势力重组）' }
         ]
       },
       /* ====================== 认知地图（亭） · 由浅到深 ====================== */
@@ -1315,6 +1633,19 @@
 
     updates: [
       {
+        v: 'v0.4',
+        date: '待填写',
+        summary: '生态地图（水）按“势力”重组：新增 9 股势力，两张关系专题改为画在江流上的关系线，声纹规则改为采集线上的“关”字印。',
+        scope: '生态地图的分类、卡片与江流图；术语词典新增 4 个词；其他两张地图的卡片内容不变。',
+        changes: '一、分类改为学术与开源社区、国内大厂、数据商、国际基础模型、开源平台与社区、媒体与公共工程、说话人与规则、会议与信息渠道、交汇；二、新增 WeNet 开源社区、贝壳与清华、科大讯飞、字节跳动 Seed、数据堂、希尔贝壳、Meta、中国蓝TV、说话人 9 张卡片；三、“商用语音识别云服务”改为具体的腾讯云语音识别；四、“谁的方言被听见”“方言数据从哪里来”两张卡片改为关系线，在江流图上画成色带，点开后按河道列出流经的势力；五、“声纹是敏感个人信息”改为每条采集线上的“关”字印；六、新增术语：开放权重与闭源服务、可核验、众包采集、单独同意。',
+        reason: '原生态地图里有两张关系专题和一张规则卡是命题而不是组织，不能反映各股势力之间的交叉；补查闭源一侧后发现，杭州话已经被腾讯云、讯飞列为支持的方言，数据堂也在出售杭州方言数据，“测试集里没有杭州话”需要换一种说法。',
+        issues: '新增事实由 AI 协助完成第一轮核实，待组员复核；讯飞、数据堂两条来自企业页面和宣传稿；希尔贝壳与 AISHELL-1、中国蓝TV 隶属关系两条仍待核实。主线第 6、8 步的说法是否随之修改，待全组讨论。',
+        next: '组员复核新卡片；讨论是否修改主线与认知地图“公开基准的高分能代表杭州话吗”的判断。',
+        division: '待填写',
+        checks: '构建者在本地运行了数据检查和端到端自动化测试。部署后的跨设备访问：待测试。',
+        feedback: []
+      },
+      {
         v: 'v0.3.1',
         date: '待填写',
         summary: '修复：翻卡模式下用鼠标点卡片既不翻页、也打不开详情。',
@@ -1484,6 +1815,10 @@
       { id: 'g-streaming', topic: 'arch', term: '流式识别（Transducer）', plain: '流式识别：边接收语音边输出文字，不必等整句说完；Transducer（RNN-T）是常见的流式结构。', analogy: '直播里的实时字幕。' },
       { id: 'g-nar', topic: 'arch', term: '一次性输出（非自回归）', plain: '非自回归：一次并行生成整句输出，而不是逐字依次生成，推理更快；Paraformer 属于这一类。', analogy: '一次交整份答卷，而不是一个字一个字地报。' },
       { id: 'g-license', topic: 'open', term: '许可证', plain: '规定他人能否使用、修改、商用一项成果的条款；MIT 许可证很宽松，部分数据集只允许学术用途。', analogy: '菜谱下面的“可以商用 / 不可以商用”。' },
+      { id: 'g-open-weights', topic: 'open', term: '开放权重与闭源服务', plain: '开放权重：模型参数可以下载，任何人都能在自己的电脑上运行、测试和微调。闭源服务：只能通过付费接口调用，看不到模型和训练数据。', analogy: '公开的菜谱和只能点的外卖。' },
+      { id: 'g-verifiable', topic: 'open', term: '可核验', plain: '别人能拿同样的数据和方法，检查一个说法是否成立。公开基准上的成绩可以核验；只在公司内部测试集上报告的成绩，外人无法核验。', analogy: '公开阅卷，和自己批改自己报分。' },
+      { id: 'g-crowdsource', topic: 'open', term: '众包采集', plain: '把录音任务拆成小份，分发给大量普通人完成，按条付费或作为平台任务、公益活动进行。', analogy: '发动全班每人录几句。' },
+      { id: 'g-consent', topic: 'open', term: '单独同意', plain: '《个人信息保护法》要求处理敏感个人信息时取得个人的单独同意：针对这一项处理专门征得本人同意，一般理解为不能夹在一揽子用户协议里一并勾选。', analogy: '借你的东西要单独问你，不能写在租房合同的小字里。' },
       { id: 'g-sensitive-pi', topic: 'open', term: '敏感个人信息', plain: '一旦泄露或被滥用就容易伤害个人的信息，例如生物识别信息（含声纹）。处理这类信息需要特定目的和充分必要性，并取得单独同意。', analogy: '比普通联系方式更需要上锁保管的资料。' },
       { id: 'g-preprint', topic: 'academia', term: '预印本（arXiv）', plain: '正式发表前公开的论文版本，尚未经过同行评审；arXiv 是最常用的预印本平台。', analogy: '交稿前先贴出来的草稿。' },
       { id: 'g-peer-review', topic: 'academia', term: '同行评审与学术会议', plain: '论文发表前由同领域专家审稿的制度；学术会议是语音领域发表新成果的主要渠道。', analogy: '作文先给几位老师批改，再登上校刊。' },

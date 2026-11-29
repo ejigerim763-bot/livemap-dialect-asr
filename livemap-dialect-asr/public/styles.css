@@ -1165,3 +1165,41 @@ main#view { overflow-x: clip; }
 /* perspective 放在每张卡的外层，不放在舞台上：舞台带 perspective 时，Chrome 不对身后的卡叠做点击判定 */
 .flip-stage { perspective: none; }
 .flip-slide { perspective: 1700px; }
+
+/* ---------- v0.4 关系线：画在江流上的色带，而不是地点；“关”字印通往个人信息保护规则卡 ---------- */
+.flows .flow { cursor: pointer; outline: none; transition: opacity .2s; }
+.flows .flow-0 { --fc: var(--gold); }
+.flows .flow-1 { --fc: var(--domain); }
+.flows .flow-band { fill: none; stroke: var(--fc); stroke-opacity: .24; stroke-width: 10; stroke-linecap: round; transition: stroke-opacity .2s; }
+.flows .flow-current { fill: none; stroke: var(--fc); stroke-opacity: .75; stroke-width: 1.8; stroke-dasharray: 2 9; stroke-linecap: round; }
+.flows .flow-band.inferred { stroke-opacity: .1; }
+.flows .flow-current.inferred { stroke-dasharray: 1 13; stroke-opacity: .55; }
+.flows .flow-label { font-family: var(--xing); font-size: 18px; fill: var(--fc); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.flows .flow.on .flow-band, .flows .flow:focus-visible .flow-band { stroke-opacity: .5; }
+.atlas-svg .flows .flow-band { stroke-width: 6; }
+.atlas-svg .flows .flow-label { font-size: 14px; }
+.flows.dim { opacity: .2; pointer-events: none; }
+.atlas-svg.focusing .flow:not(.on), .scene-svg.focusing .flow:not(.on) { opacity: .12; }
+.flow-gates .fgate { cursor: pointer; }
+.flow-gates .fgate rect { fill: var(--seal); stroke: var(--paper); stroke-width: 1.5; }
+.flow-gates .fgate text { font-family: var(--brush); font-size: 14px; fill: #fff8ec; }
+.flow-gates .fgate:hover rect, .flow-gates .fgate:focus-visible rect { fill: var(--ink); }
+.atlas-svg.focusing .flow-gates, .scene-svg.focusing .flow-gates { opacity: .3; }
+@media (prefers-reduced-motion: no-preference) {
+  .flows .flow-current { animation: flowRun 2.4s linear infinite; }
+  @keyframes flowRun { to { stroke-dashoffset: -22; } }
+}
+/* 详情：流经的势力（一条河道一行，箭头上写这一跳发生了什么） */
+.flow-branch { margin: 0 0 16px; }
+.flow-name { display: block; font-family: var(--brush); font-size: 1.05rem; font-weight: 400; color: var(--ink); margin-bottom: 6px; }
+.flow-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; }
+.flow-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.flow-hop { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .78rem; color: var(--muted); }
+.flow-hop::before { content: "→"; color: var(--eco); font-weight: 700; }
+.flow-hop.inferred { font-style: italic; }
+.flow-node { font: inherit; font-size: .875rem; color: var(--eco); background: var(--eco-soft); border: 1px solid var(--eco); border-radius: 2px; padding: 2px 8px; cursor: pointer; }
+.flow-node:hover, .flow-node:focus-visible { background: var(--eco); color: var(--leaf); }
+.gate-chip { display: inline-block; font-size: .6875rem; font-weight: 700; line-height: 1.6; color: #fff8ec; background: var(--seal); border-radius: 2px; padding: 0 6px; text-decoration: none; }
+.gate-chip:hover, .gate-chip:focus-visible { background: var(--ink); color: var(--paper); }
+.rel-list li > .gate-chip { margin: 4px 0 0 12px; }
+.rel-tag.flow-tag { color: var(--eco); border-color: var(--eco); }

@@ -72,7 +72,7 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
 
   // 舆图：三图合一
   await page.goto(B + '#atlas'); await page.waitForSelector('.atlas-svg .place');
-  check('atlas shows all 40 places', (await page.locator('.atlas-svg .place').count()) === 40);
+  check('atlas shows all 47 places (2 flows drawn as currents)', (await page.locator('.atlas-svg .place').count()) === 47 && (await page.locator('.atlas-svg .flows .flow').count()) === 2);
   check('atlas draws quest route + 8 seals', (await page.locator('.atlas-svg .route').count()) === 1 && (await page.locator('.atlas-svg .qseal').count()) === 8);
   await page.hover('.place[data-id="c-case-compare"]');
   check('atlas hover highlights links', (await page.locator('.atlas-svg .edge.on').count()) >= 3 && (await page.locator('.atlas-note b').textContent()).includes('加数据'));
@@ -95,13 +95,22 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   await page.goto(B + '#home'); await page.waitForSelector('.gates');
   check('home gates link to 3 maps', JSON.stringify(await page.locator('.gates a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) === '["#domain","#eco","#cog"]');
   await page.click('.gate-eco'); await page.waitForTimeout(150);
-  check('gate enters eco map', (await page.evaluate(() => location.hash)) === '#eco' && (await page.locator('.card').count()) === 13);
+  check('gate enters eco map', (await page.evaluate(() => location.hash)) === '#eco' && (await page.locator('.card').count()) === 22);
   // 地图页的局部舆图
-  check('map page shows its own redrawn map (eco = river)', (await page.locator('.map-atlas .scene-svg.scene-eco').count()) === 1 && (await page.locator('.map-atlas .place').count()) === 13 && (await page.locator('.map-atlas .sc-river').count()) === 1 && (await page.locator('.map-atlas .sc-portal').count()) === 2);
+  check('map page shows its own redrawn map (eco = river)', (await page.locator('.map-atlas .scene-svg.scene-eco').count()) === 1 && (await page.locator('.map-atlas .place').count()) === 20 && (await page.locator('.map-atlas .sc-river').count()) === 1 && (await page.locator('.map-atlas .sc-portal').count()) === 2);
+  // v0.4 关系线：两条关系线画成色带而不是地点；采集线上有“关”字印
+  check('eco river draws 2 flows and gates', (await page.locator('.map-atlas .flows .flow').count()) === 2 && (await page.locator('.map-atlas .flow-gates .fgate').count()) >= 4);
+  await page.locator('.map-atlas .flow').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  check('flow opens its card with branches', (await page.locator('#panelTitle').textContent()).includes('关系线') && (await page.locator('#panel .flow-branch').count()) >= 2);
+  await page.locator('#panel .flow-node', { hasText: '数据堂' }).first().click(); await page.waitForTimeout(150);
+  check('flow step opens actor; actor lists its flows', (await page.evaluate(() => location.hash)) === '#n-e-datatang' && (await page.locator('#panel .flow-tag').count()) === 2);
+  await page.locator('#panel .gate-chip').first().click(); await page.waitForTimeout(150);
+  check('gate chip opens consent rule card', (await page.evaluate(() => location.hash)) === '#n-e-rule-consent');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   await page.click('.map-atlas .portal-cog'); await page.waitForTimeout(700);
   check('scene portal leads to the cog garden map', (await page.evaluate(() => location.hash)) === '#cog' && (await page.locator('.map-atlas .scene-cog .sc-pond').count()) === 1);
   await page.goto(B + '#eco'); await page.waitForSelector('.card');
-  check('category headers numbered', (await page.locator('.cat-head .cat-num').count()) === 6 && (await page.locator('.cat-title p').first().textContent()).length > 4);
+  check('category headers numbered', (await page.locator('.cat-head .cat-num').count()) === 9 && (await page.locator('.cat-title p').first().textContent()).length > 4);
   // 侧边目录
   await page.click('#drawerBtn'); await page.waitForTimeout(150);
   check('drawer opens', await page.locator('#drawer').isVisible() && (await page.getAttribute('#drawerBtn', 'aria-expanded')) === 'true');
@@ -134,7 +143,7 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   await page.goto(B + '#n-d-finetune'); await page.waitForSelector('.d-terms');
   await page.locator('.d-terms a', { hasText: '同源偏差' }).click(); await page.waitForTimeout(250);
   check('term chip opens glossary entry', (await page.evaluate(() => location.hash)) === '#g-same-source' && (await page.locator('#g-same-source.is-focus').count()) === 1 && await page.locator('#panel').isHidden());
-  check('glossary has 41 terms (too-basic ones removed)', (await page.locator('.gl-item').count()) === 41 && (await page.locator('#g-gpu, #g-open').count()) === 0);
+  check('glossary has 45 terms (too-basic ones removed)', (await page.locator('.gl-item').count()) === 45 && (await page.locator('#g-gpu, #g-open').count()) === 0);
   await page.fill('#glQ', '字错误率'); await page.waitForTimeout(100);
   check('glossary search filters', (await page.locator('.gl-item:not([hidden])').count()) >= 1 && (await page.locator('.gl-item:not([hidden])').count()) < 10);
   // 核实进度
