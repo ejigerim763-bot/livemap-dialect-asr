@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1e8d7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15120e" media="(prefers-color-scheme: dark)">
+<title>方言里的 AI 耳朵</title>
+<meta name="description" content="三张活地图：方言语音识别（杭州话）的领域、生态与认知地图。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!--APP-START-->
+<a class="skip" href="#view">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<header class="top">
+  <div class="top-inner">
+    <button type="button" class="drawer-btn" id="drawerBtn" aria-expanded="false" aria-controls="drawer" aria-label="打开目录"><span class="drawer-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="drawer-lab">目录</span></button>
+    <a class="brand" href="#home" aria-label="返回首页">
+      <span class="brand-seal" aria-hidden="true"><i>方言</i><i>之耳</i></span>
+      <span class="brand-text">方言里的 AI 耳朵<small>三张活地图 · <span id="ver">v0.1</span></small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#home" data-route="home"><b>卷首</b><small>首页</small></a>
+      <a href="#atlas" data-route="atlas"><b>舆图</b><small>三图合一</small></a>
+      <a href="#domain" data-route="domain" class="m-domain"><b>山</b><small>领域地图</small></a>
+      <a href="#eco" data-route="eco" class="m-eco"><b>水</b><small>生态地图</small></a>
+      <a href="#cog" data-route="cog" class="m-cog"><b>亭</b><small>认知地图</small></a>
+      <a href="#ask" data-route="ask"><b>问津</b><small>问地图</small></a>
+      <a href="#glossary" data-route="glossary"><b>释名</b><small>术语词典</small></a>
+      <a href="#unknowns" data-route="unknowns"><b>存疑</b><small>未知清单</small></a>
+      <a href="#updates" data-route="updates"><b>修志</b><small>更新记录</small></a>
+      <a href="#feedback" data-route="feedback"><b>题跋</b><small>反馈与建议</small></a>
+    </nav>
+  </div>
+</header>
+<div class="drawer-scrim" id="drawerScrim" hidden></div>
+<nav class="drawer" id="drawer" aria-label="目录" hidden></nav>
+<div class="draft-bar" id="draftBar" role="note"></div>
+<main id="view" tabindex="-1" aria-live="polite"></main>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
+  <div class="panel-bar">
+    <button type="button" class="btn-ghost" id="panelBack" hidden></button>
+    <span class="grow"></span>
+    <button type="button" class="btn-ghost" id="panelClose" aria-label="关闭详情（Esc）">关闭 ✕</button>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+</aside>
+<footer class="foot">
+  <svg class="skyline" viewBox="0 0 1600 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="sk-wall" d="M0,120 L0,69 L0,69 L18,69 L18,61 L36,61 L36,53 L54,53 L54,45 L113,45 L113,45 L113,53 L131,53 L131,61 L149,61 L149,69 L167,69 L167,120 Z M141,120 L141,85 L141,85 L159,85 L159,77 L177,77 L177,69 L275,69 L275,69 L275,77 L293,77 L293,85 L311,85 L311,120 Z M281,120 L281,66 L281,66 L295,66 L295,58 L309,58 L309,50 L323,50 L323,42 L354,42 L354,42 L354,50 L368,50 L368,58 L382,58 L382,66 L396,66 L396,120 Z M367,120 L367,86 L367,86 L385,86 L385,78 L403,78 L403,70 L524,70 L524,70 L524,78 L542,78 L542,86 L560,86 L560,120 Z M544,120 L544,58 L544,58 L561,58 L561,50 L578,50 L578,42 L650,42 L650,42 L650,50 L667,50 L667,58 L684,58 L684,120 Z M668,120 L668,90 L668,90 L686,90 L686,82 L704,82 L704,74 L722,74 L722,66 L790,66 L790,66 L790,74 L808,74 L808,82 L826,82 L826,90 L844,90 L844,120 Z M821,120 L821,99 L821,99 L839,99 L839,91 L857,91 L857,83 L875,83 L875,75 L947,75 L947,75 L947,83 L965,83 L965,91 L983,91 L983,99 L1001,99 L1001,120 Z M991,120 L991,60 L991,60 L1005,60 L1005,52 L1019,52 L1019,44 L1081,44 L1081,44 L1081,52 L1095,52 L1095,60 L1109,60 L1109,120 Z M1099,120 L1099,83 L1099,83 L1116,83 L1116,75 L1133,75 L1133,67 L1202,67 L1202,67 L1202,75 L1219,75 L1219,83 L1236,83 L1236,120 Z M1206,120 L1206,87 L1206,87 L1222,87 L1222,79 L1238,79 L1238,71 L1254,71 L1254,63 L1293,63 L1293,63 L1293,71 L1309,71 L1309,79 L1325,79 L1325,87 L1341,87 L1341,120 Z M1328,120 L1328,81 L1328,81 L1343,81 L1343,73 L1358,73 L1358,65 L1425,65 L1425,65 L1425,73 L1440,73 L1440,81 L1455,81 L1455,120 Z M1440,120 L1440,61 L1440,61 L1458,61 L1458,53 L1476,53 L1476,45 L1601,45 L1601,45 L1601,53 L1619,53 L1619,61 L1637,61 L1637,120 Z"/><path class="sk-roof" d="M-3,69 L21,69 L18,65 L0,65 Z M15,61 L39,61 L36,57 L18,57 Z M33,53 L57,53 L54,49 L36,49 Z M51,45 L116,45 L113,40 L54,40 Z M110,53 L134,53 L131,49 L113,49 Z M128,61 L152,61 L149,57 L131,57 Z M146,69 L170,69 L167,65 L149,65 Z M138,85 L162,85 L159,81 L141,81 Z M156,77 L180,77 L177,73 L159,73 Z M174,69 L278,69 L275,64 L177,64 Z M272,77 L296,77 L293,73 L275,73 Z M290,85 L314,85 L311,81 L293,81 Z M278,66 L298,66 L295,62 L281,62 Z M292,58 L312,58 L309,54 L295,54 Z M306,50 L326,50 L323,46 L309,46 Z M320,42 L357,42 L354,37 L323,37 Z M351,50 L371,50 L368,46 L354,46 Z M365,58 L385,58 L382,54 L368,54 Z M379,66 L399,66 L396,62 L382,62 Z M364,86 L388,86 L385,82 L367,82 Z M382,78 L406,78 L403,74 L385,74 Z M400,70 L527,70 L524,65 L403,65 Z M521,78 L545,78 L542,74 L524,74 Z M539,86 L563,86 L560,82 L542,82 Z M541,58 L564,58 L561,54 L544,54 Z M558,50 L581,50 L578,46 L561,46 Z M575,42 L653,42 L650,37 L578,37 Z M647,50 L670,50 L667,46 L650,46 Z M664,58 L687,58 L684,54 L667,54 Z M665,90 L689,90 L686,86 L668,86 Z M683,82 L707,82 L704,78 L686,78 Z M701,74 L725,74 L722,70 L704,70 Z M719,66 L793,66 L790,61 L722,61 Z M787,74 L811,74 L808,70 L790,70 Z M805,82 L829,82 L826,78 L808,78 Z M823,90 L847,90 L844,86 L826,86 Z M818,99 L842,99 L839,95 L821,95 Z M836,91 L860,91 L857,87 L839,87 Z M854,83 L878,83 L875,79 L857,79 Z M872,75 L950,75 L947,70 L875,70 Z M944,83 L968,83 L965,79 L947,79 Z M962,91 L986,91 L983,87 L965,87 Z M980,99 L1004,99 L1001,95 L983,95 Z M988,60 L1008,60 L1005,56 L991,56 Z M1002,52 L1022,52 L1019,48 L1005,48 Z M1016,44 L1084,44 L1081,39 L1019,39 Z M1078,52 L1098,52 L1095,48 L1081,48 Z M1092,60 L1112,60 L1109,56 L1095,56 Z M1096,83 L1119,83 L1116,79 L1099,79 Z M1113,75 L1136,75 L1133,71 L1116,71 Z M1130,67 L1205,67 L1202,62 L1133,62 Z M1199,75 L1222,75 L1219,71 L1202,71 Z M1216,83 L1239,83 L1236,79 L1219,79 Z M1203,87 L1225,87 L1222,83 L1206,83 Z M1219,79 L1241,79 L1238,75 L1222,75 Z M1235,71 L1257,71 L1254,67 L1238,67 Z M1251,63 L1296,63 L1293,58 L1254,58 Z M1290,71 L1312,71 L1309,67 L1293,67 Z M1306,79 L1328,79 L1325,75 L1309,75 Z M1322,87 L1344,87 L1341,83 L1325,83 Z M1325,81 L1346,81 L1343,77 L1328,77 Z M1340,73 L1361,73 L1358,69 L1343,69 Z M1355,65 L1428,65 L1425,60 L1358,60 Z M1422,73 L1443,73 L1440,69 L1425,69 Z M1437,81 L1458,81 L1455,77 L1440,77 Z M1437,61 L1461,61 L1458,57 L1440,57 Z M1455,53 L1479,53 L1476,49 L1458,49 Z M1473,45 L1604,45 L1601,40 L1476,40 Z M1598,53 L1622,53 L1619,49 L1601,49 Z M1616,61 L1640,61 L1637,57 L1619,57 Z"/><path class="sk-win" d="M93,77 h14 v12 h-14 Z M122,120 v-22 a8,8 0 0 1 16,0 v22 Z M208,89 h14 v12 h-14 Z M264,120 v-22 a8,8 0 0 1 16,0 v22 Z M396,120 v-22 a8,8 0 0 1 16,0 v22 Z M639,120 v-22 a8,8 0 0 1 16,0 v22 Z M734,87 h14 v12 h-14 Z M723,120 v-22 a8,8 0 0 1 16,0 v22 Z M898,92 h14 v12 h-14 Z M1041,76 h14 v12 h-14 Z M1012,120 v-22 a8,8 0 0 1 16,0 v22 Z M1165,88 h14 v12 h-14 Z M1191,120 v-22 a8,8 0 0 1 16,0 v22 Z M1267,86 h14 v12 h-14 Z M1278,120 v-22 a8,8 0 0 1 16,0 v22 Z M1393,87 h14 v12 h-14 Z M1523,77 h14 v12 h-14 Z"/></svg>
+  <div class="foot-inner">
+    <p>课程：人工智能前沿与创新 · 大作业“三张活地图”。小组：<span id="footGroup">待填写</span>。本站内容区分<b>有来源的事实</b>、<b>别人的观点</b>与<b>我们的推测</b>；AI 回答不能作为事实证据。<a href="#review">观画 · 互评导览</a></p>
+    <p class="credits">书画：石涛《江南春霭图》、佚名《早秋夜泊图》、杜堇《林逋月下吟》、清苏州版《西湖全景》，均为克利夫兰艺术博物馆开放获取图像（CC0）。字体：马善政楷书、志莽行书、思源宋体（Noto Serif SC），均以 SIL Open Font License 授权，已按本站用字裁剪。</p>
+  </div>
+</footer>
+<nav class="tabbar" aria-label="快捷导航">
+  <a href="#home" data-route="home"><b>卷</b><small>首页</small></a>
+  <a href="#domain" data-route="domain" class="m-domain"><b>山</b><small>领域</small></a>
+  <a href="#eco" data-route="eco" class="m-eco"><b>水</b><small>生态</small></a>
+  <a href="#cog" data-route="cog" class="m-cog"><b>亭</b><small>认知</small></a>
+  <button type="button" id="tabMore" aria-controls="drawer" aria-expanded="false"><b>目</b><small>全部目录</small></button>
+</nav>
+<!--APP-END-->
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

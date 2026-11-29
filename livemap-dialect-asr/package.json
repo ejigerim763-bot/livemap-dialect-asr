@@ -1,0 +1,14 @@
+{
+  "name": "livemap-dialect-asr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "三张活地图：方言里的 AI 耳朵（方言语音识别 · 杭州话）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node scripts/check-data.js",
+    "preview": "node scripts/build-preview.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>反馈管理 · 方言里的 AI 耳朵</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="top-inner"><a class="brand" href="./"><span class="brand-text">反馈管理<small>仅小组成员使用</small></span></a></div></header>
+<main class="wrap">
+  <section class="form" id="login">
+    <h1>输入管理员令牌</h1>
+    <p class="muted">令牌是服务器环境变量 ADMIN_TOKEN 的值。它只保存在本浏览器标签页的会话中，关闭标签页即清除。所有权限由服务器校验，这个页面本身不包含任何密钥。</p>
+    <div class="field"><label for="token">管理员令牌</label><input id="token" type="password" autocomplete="off"></div>
+    <div><button class="btn btn-primary" id="enter" type="button">进入</button></div>
+    <p id="loginMsg" aria-live="polite"></p>
+  </section>
+  <section class="section" id="board" hidden>
+    <div class="section-head">
+      <h1>全部反馈</h1><span class="grow"></span>
+      <button class="btn" id="reload" type="button">刷新</button>
+      <button class="btn" id="csv" type="button">导出 CSV</button>
+      <button class="btn" id="logout" type="button">退出</button>
+    </div>
+    <p class="notice">处理流程：核实反馈 → 决定修改 / 暂缓 / 不采纳 → 写回复（说明理由）→ 改状态。修改了网站的，在 data.js 的更新记录里新增版本并引用反馈编号，再在这里填“对应版本”。删除只用于清理测试数据，不要删除真实的批评。</p>
+    <div id="msg" aria-live="polite"></div>
+    <ul class="fb-list" id="list"></ul>
+  </section>
+</main>
+<script src="data.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
