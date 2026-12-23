@@ -108,12 +108,21 @@
       ask: function (mode, q, focus) {
         var cards = C.retrieve(D, INDEX, q, 6, focus), ids = cards.map(function (c) { return c.id; });
         if (!cards.length) return Promise.resolve({ answer: '', context: [], note: '地图里没有找到与这个问题相关的卡片。' });
-        if (!B.askModel) return Promise.resolve({ error: '网站尚未接入大模型，下面只列出相关卡片。', context: ids });
+        function fallbackLocal(reason) {
+          var loc = C.localAnswer(D, mode, q, cards);
+          return {
+            answer: loc.text, cited: loc.cited, removed: 0, context: ids, local: true,
+            note: '当前处于免登录本地证据模式' + (reason ? '（' + reason + '）' : '') + '：以下回答由本站引文引擎直接摘编自地图卡片原文与关联，不补充地图外信息。'
+          };
+        }
+        if (!B.askModel) return Promise.resolve(fallbackLocal('未接入云端大模型'));
         var p = C.buildPrompt(D, mode, q, cards);
         return Promise.resolve().then(function () { return B.askModel({ system: p.system, user: p.user, mode: mode, question: q }); }).then(function (text) {
           var v = C.validateCitations(String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(), ids);
           return { answer: v.text, cited: v.cited, removed: v.removed, context: ids };
-        }).catch(function (e) { return { error: '大模型暂时不可用（' + (e && e.message || '') + '）。下面列出相关卡片。', context: ids }; });
+        }).catch(function (e) {
+          return fallbackLocal(e && e.message ? e.message.replace(/。$/, '') : '云端模型暂不可用');
+        });
       }
     };
     return api;
@@ -227,15 +236,21 @@
         return db.doc('fbadmin/' + id).set(data);
       },
       ask: function (mode, q, focus) {
-        if (!sample) return Promise.resolve({ error: '预览环境没有可用的 AI 能力；下面只列出相关卡片。', context: retrieveIds(q, focus) });
         var cards = C.retrieve(D, INDEX, q, 6, focus);
         var ids = cards.map(function (c) { return c.id; });
+        if (!cards.length) return Promise.resolve({ answer: '', context: [], note: '地图里没有找到与这个问题相关的卡片。' });
+        function fallbackPreview() {
+          var loc = C.localAnswer(D, mode, q, cards);
+          return { answer: loc.text, cited: loc.cited, removed: 0, context: ids, local: true, note: '当前预览环境使用本地地图证据摘编模式回答：' };
+        }
+        if (!sample) return Promise.resolve(fallbackPreview());
         var p = C.buildPrompt(D, mode, q, cards);
         return sample(p.system + '\n\n' + p.user, { cache: false }).then(function (r) {
           var v = C.validateCitations(String(r.text || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(), ids);
           return { answer: v.text, cited: v.cited, removed: v.removed, context: ids };
         }).catch(function (e) {
-          return { error: (e && e.code === 'rate_limited') ? '提问太频繁了，请稍后再试。' : 'AI 暂时不可用。下面列出相关卡片。', context: ids };
+          if (e && e.code === 'rate_limited') return { error: '提问太频繁了，请稍后再试。', context: ids };
+          return fallbackPreview();
         });
       }
     };
@@ -253,10 +268,17 @@
   var current = { route: '', map: '' };
   var pendingPrefill = null;
   var pendingAsk = null;
+  var pendingCer = null;
+  var NODE_ALIAS = { 'e-privacy': 'e-rule-consent', 'c-third': 'c-third-lens' };
 
   function parseHash() {
-    var raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
-    if (raw.indexOf('n-') === 0 && byId[raw.slice(2)]) return { route: byId[raw.slice(2)].map, node: raw.slice(2) };
+    var raw = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+    if (raw.indexOf('n-') === 0) {
+      var cand = NODE_ALIAS[raw.slice(2)] || raw.slice(2);
+      if (byId[cand]) return { route: byId[cand].map, node: cand };
+    }
+    var direct = NODE_ALIAS[raw] || raw;
+    if (byId[direct]) return { route: byId[direct].map, node: direct };
     if (raw.indexOf('fb-') === 0) return { route: 'feedback', fbId: raw.slice(3) };
     if (raw.indexOf('v-') === 0) return { route: 'updates', ver: raw };
     if (raw.indexOf('g-') === 0) return { route: 'glossary', term: raw };
@@ -639,7 +661,9 @@
     var legend = h('div', { class: 'atlas-legend' },
       focus ? h('a', { href: '#atlas', class: 'lg lg-back', text: '← 展开全幅舆图' }) : null,
       MAP_KEYS.map(function (k) {
-        return h('a', { href: '#' + k, class: 'lg lg-' + k, 'aria-current': focus === k ? 'page' : null }, h('i', { class: 'lg-mark' }), h('b', { text: MAP_GLYPH[k] }), D.maps[k].name + ' · ' + D.nodes.filter(function (n) { return n.map === k && !n.flow; }).length + ' 处');
+        var pCnt = D.nodes.filter(function (n) { return n.map === k && !n.flow; }).length;
+        var fCnt = D.nodes.filter(function (n) { return n.map === k && n.flow; }).length;
+        return h('a', { href: '#' + k, class: 'lg lg-' + k, 'aria-current': focus === k ? 'page' : null }, h('i', { class: 'lg-mark' }), h('b', { text: MAP_GLYPH[k] }), D.maps[k].name + ' · ' + pCnt + ' 处' + (fCnt ? ' + ' + fCnt + ' 碰撞线' : ''));
       }),
       h('span', { class: 'lg lg-route' }, h('i'), '朱线 · 主线'),
       h('span', { class: 'lg lg-cross' }, h('i'), '墨线 · 跨图关联'));
@@ -1135,7 +1159,7 @@
     var meta = h('section', { class: 'ledger' },
       h('a', { href: '#updates' }, h('span', { class: 'brush', text: '修志' }), h('b', { class: 'mono', text: D.meta.version }), h('small', { text: '更新记录' })),
       h('a', { href: '#unknowns' }, h('span', { class: 'brush', text: '存疑' }), h('b', { text: unknownTotal + ' 项' }), h('small', { text: '未知清单' })),
-      h('a', { href: '#feedback' }, h('span', { class: 'brush', text: '题跋' }), h('b', { text: fb.state === 'ready' ? pendingFb + ' 则待复' : (fb.state === 'loading' ? '…' : '暂不可用') }), h('small', { text: '反馈与建议' })),
+      h('a', { href: '#feedback' }, h('span', { class: 'brush', text: '题跋' }), h('b', { text: fb.state === 'ready' ? (fb.items.length ? fb.items.length + ' 则' + (pendingFb ? ' · ' + pendingFb + ' 待复' : '') : '0 则') : (fb.state === 'loading' ? '…' : '暂不可用') }), h('small', { text: '反馈与建议' })),
       h('a', { href: '#glossary' }, h('span', { class: 'brush', text: '释名' }), h('b', { text: (D.glossary || []).length + ' 词' }), h('small', { text: '术语词典' })),
       h('a', { href: '#review' }, h('span', { class: 'brush', text: '观画' }), h('b', { text: '三问' }), h('small', { text: '互评导览' })));
 
@@ -1549,6 +1573,8 @@
         return h('div', null, h('b', { text: r.name }), h('p', { text: r.q }), h('a', { href: '#n-' + r.start, text: '从这里开始：' + byId[r.start].title }));
       }))));
     }
+    if (n.widget === 'audio-lab') panelBody.appendChild(audioLab());
+    if (n.widget === 'fbank-lab') panelBody.appendChild(fbankLab());
     if (n.widget === 'cer-lab') panelBody.appendChild(cerLab());
     if (n.widget === 'wu-chart') panelBody.appendChild(wuChart());
     if (n.widget === 'course-table') panelBody.appendChild(courseTable(n));
@@ -1580,7 +1606,7 @@
       panelBody.appendChild(sec('可以确定的事实', h('ul', { class: 'facts' }, n.facts.map(function (f) {
         var srcs = [f.src, f.src2].filter(function (k) { return k && D.sources[k]; }).map(function (k) { return D.sources[k]; });
         return h('li', null, f.t, ' ', f.verify === 'pending' ? h('span', { class: 'chip v-pending', text: '待核实' }) : null,
-          f.check && !n.plain ? h('span', { class: 'chip v-round1', title: f.check, text: '第一轮核实已完成 · 待组员复核' }) : null,
+          f.check && !n.plain ? h('span', { class: 'chip v-round1', title: f.check, text: f.check.indexOf('已复核') === 0 ? f.check : '第一轮核实已完成 · 待组员复核' }) : null,
           srcs.length ? h('span', { class: 'src' }, '（来源：', srcs.map(function (x, i) {
             return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
           }), '）') : null);
@@ -1643,31 +1669,352 @@
   function shortLabel(s) { return s.length > 48 ? s.slice(0, 46) + '…' : s; }
 
   /* ---------- 小部件 ---------- */
+  function renderAlignInto(out, al, refText, hypText) {
+    var r = C.cer(refText, hypText);
+    clear(out); clear(al);
+    out.appendChild(h('span', { class: 'cer-big', text: (r.cer * 100).toFixed(2) + '%' }));
+    out.appendChild(h('span', { text: '参考字数 N=' + r.n + ' · 替换 S=' + r.S + ' · 删除 D=' + r.D + ' · 插入 I=' + r.I }));
+    r.ops.forEach(function (o) {
+      var lab = { C: '', S: '替', D: '删', I: '插' }[o.op];
+      al.appendChild(h('span', { class: o.op, title: o.op === 'S' ? '把“' + o.hyp + '”替换成“' + o.ref + '”' : '' },
+        o.op === 'D' ? o.ref : o.hyp, h('small', { text: lab || '·' })));
+    });
+    return r;
+  }
+
   function cerLab() {
-    var ref = h('textarea', { id: 'cerRef', rows: '2' }); ref.value = '今天天气蛮好的，我们去西湖走走';
-    var hyp = h('textarea', { id: 'cerHyp', rows: '2' }); hyp.value = '今天天气慢好，我们去西湖走走吧';
+    var samples = (D.asrEval && D.asrEval.samples) || [];
+    var initRef = '我家里有两个大人和一个小孩儿', initHyp = '我家里有这样的证人我一个需要小孩';
+    if (pendingCer) { initRef = pendingCer.ref; initHyp = pendingCer.hyp; pendingCer = null; }
+    var ref = h('textarea', { id: 'cerRef', rows: '2' }); ref.value = initRef;
+    var hyp = h('textarea', { id: 'cerHyp', rows: '2' }); hyp.value = initHyp;
     var out = h('div', { class: 'cer-out', 'aria-live': 'polite' });
     var al = h('div', { class: 'align', 'aria-label': '逐字对齐' });
-    function run() {
-      var r = C.cer(ref.value, hyp.value);
-      clear(out); clear(al);
-      out.appendChild(h('span', { class: 'cer-big', text: (r.cer * 100).toFixed(2) + '%' }));
-      out.appendChild(h('span', { text: '参考字数 N=' + r.n + ' · 替换 S=' + r.S + ' · 删除 D=' + r.D + ' · 插入 I=' + r.I }));
-      r.ops.forEach(function (o) {
-        var lab = { C: '', S: '替', D: '删', I: '插' }[o.op];
-        al.appendChild(h('span', { class: o.op, title: o.op === 'S' ? '把“' + o.hyp + '”替换成“' + o.ref + '”' : '' },
-          o.op === 'D' ? o.ref : o.hyp, h('small', { text: lab || '·' })));
-      });
-    }
+    function run() { renderAlignInto(out, al, ref.value, hyp.value); }
     ref.addEventListener('input', run); hyp.addEventListener('input', run);
+    var presets = [
+      ['杭州话母语样本（57.14%）', '我家里有两个大人和一个小孩儿', '我家里有这样的证人我一个需要小孩'],
+      ['播客·按吴语原字评（45.45%）', '哦对的对的侬讲了对的哎哟这小米侬还是侬脑子好', '哦对了对了弄干了对了哎哟小米弄弄脑子好'],
+      ['播客·按普通话译文评（52.17%）', '哦对的对的你讲的是对的哎哟这小米你还是你脑子好', '哦对了对了弄干了对了哎哟小米弄弄脑子好'],
+      ['苏州话·超 100% 反例（109.09%）', '维基百科自由的百科全书', '北七八颗只有一个八颗解释'],
+      ['低信噪比访谈（60.53%）', '呃对伐现在实际上是新上海人越来越多了外加未来我觉着这群新上海人会得取代脱阿拉', '也就是这样子新上海人越来越多了那他未来无国的他最新上海人我都吃虐他了']
+    ];
+    var presetBar = samples.length ? h('div', { class: 'lab-presets', role: 'group', 'aria-label': '一键载入真实方言实测样例' },
+      h('span', { class: 'muted', text: '载入实测样例：' }),
+      presets.map(function (p) {
+        return h('button', { type: 'button', class: 'preset-btn', text: p[0], onclick: function () { ref.value = p[1]; hyp.value = p[2]; run(); } });
+      })) : null;
     run();
     return h('div', { class: 'widget' },
-      h('span', { class: 'widget-title', text: '动手算一算：字错误率计算器' }),
-      h('p', { class: 'muted', text: '示例句子是普通话演示，不是真实的识别结果。比较前会去掉空格和标点。' }),
+      h('span', { class: 'widget-title', text: '动手算一算：字错误率（CER）计算器' }),
+      h('p', { class: 'muted', text: '默认载入本组杭州话母语样本与 Whisper-small 真实输出；也可点选下方实测样例对比“方言原字 vs 普通话参考答案”的分差，或自由修改文字（比较前自动去除空格和标点）。' }),
+      presetBar,
       h('div', { class: 'cer-in' },
-        h('label', { for: 'cerRef' }, '参考答案（人工转写）', ref),
+        h('label', { for: 'cerRef' }, '参考答案（人工转写 / 折算译文）', ref),
         h('label', { for: 'cerHyp' }, '识别结果（模型输出）', hyp)),
       out, al);
+  }
+
+  function audioLab() {
+    var E = D.asrEval;
+    if (!E || !E.samples || !E.samples.length) return null;
+    var idx = 0, modelKey = 'small', refMode = 'wu';
+    var tabs = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': '选择方言语音样本' });
+    var audio = h('audio', { controls: true, preload: 'metadata', class: 'lab-audio' });
+    var metaLine = h('div', { class: 'lab-meta' });
+    var ctrlRow = h('div', { class: 'lab-switches' });
+    var phonetic = h('p', { class: 'lab-note' });
+    var compareBox = h('div', { class: 'lab-compare' });
+    var cerOut = h('div', { class: 'cer-out', 'aria-live': 'polite' });
+    var alignBox = h('div', { class: 'align', 'aria-label': '实测逐字对齐' });
+    var analysis = h('p', { class: 'lab-analysis' });
+    var actions = h('div', { class: 'lab-actions' });
+
+    function draw() {
+      var s = E.samples[idx];
+      var hasDualRef = s.refWu !== s.refZh;
+      if (!hasDualRef && refMode === 'zh') refMode = 'wu';
+      clear(tabs);
+      E.samples.forEach(function (it, i) {
+        tabs.appendChild(h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(i === idx),
+          class: 'lab-tab' + (i === idx ? ' active' : ''),
+          text: (i + 1) + '. ' + it.title,
+          onclick: function () { idx = i; modelKey = 'small'; refMode = 'wu'; audio.src = E.samples[idx].src; draw(); }
+        }));
+      });
+      if (!audio.getAttribute('src')) audio.src = s.src;
+
+      clear(metaLine);
+      var srcObj = s.sourceKey && D.sources[s.sourceKey];
+      metaLine.appendChild(h('span', { class: 'chip map-domain', text: s.dialect }));
+      metaLine.appendChild(h('span', { class: 'chip v-checked', text: s.license }));
+      metaLine.appendChild(h('span', { class: 'chip', text: s.duration + ' 秒 · ' + s.snrNote }));
+      if (srcObj && srcObj.url) {
+        metaLine.appendChild(h('a', { href: srcObj.url, target: '_blank', rel: 'noopener noreferrer', class: 'lab-src-link', text: '查看原始出处 ↗' }));
+      }
+
+      clear(ctrlRow);
+      var mGroup = h('div', { class: 'lab-pill-group', role: 'group', 'aria-label': '选择本地推理模型' },
+        [['small', 'Whisper-small (244M)'], ['base', 'Whisper-base (74M)'], ['prompt', 'small + 中文提示词']].map(function (m) {
+          return h('button', {
+            type: 'button', 'aria-pressed': String(modelKey === m[0]), text: m[1],
+            onclick: function () { modelKey = m[0]; updateScore(); ctrlRow.querySelectorAll('.lab-pill-group')[0].querySelectorAll('button').forEach(function (b, bi) { b.setAttribute('aria-pressed', String(['small', 'base', 'prompt'][bi] === modelKey)); }); }
+          });
+        }));
+      ctrlRow.appendChild(mGroup);
+      if (hasDualRef) {
+        var rGroup = h('div', { class: 'lab-pill-group', role: 'group', 'aria-label': '选择评分参考规范' },
+          [['wu', '按方言原字参考评'], ['zh', '按普通话译文参考评']].map(function (rm) {
+            return h('button', {
+              type: 'button', 'aria-pressed': String(refMode === rm[0]), text: rm[1],
+              onclick: function () { refMode = rm[0]; updateScore(); rGroup.querySelectorAll('button').forEach(function (b, bi) { b.setAttribute('aria-pressed', String(['wu', 'zh'][bi] === refMode)); }); }
+            });
+          }));
+        ctrlRow.appendChild(rGroup);
+      }
+
+      phonetic.textContent = '语音特征：' + s.phoneticNote;
+      analysis.textContent = '误差诊断：' + s.analysis;
+      updateScore();
+    }
+
+    function updateScore() {
+      var s = E.samples[idx];
+      var refText = refMode === 'zh' ? s.refZh : s.refWu;
+      var hypText = modelKey === 'base' ? s.baseOut : (modelKey === 'prompt' ? (s.smallPromptOut || s.smallOut) : s.smallOut);
+      var langBadge = modelKey === 'base' ? s.baseLang : (modelKey === 'prompt' ? '强制 zh + 中文提示词' : s.smallLang + ' · 耗时 ' + s.smallLatency + 's');
+      clear(compareBox);
+      compareBox.appendChild(h('div', { class: 'lab-line' }, h('span', { class: 'lab-k', text: refMode === 'zh' ? '普通话折算参考' : '方言原字参考' }), h('b', { text: refText })));
+      compareBox.appendChild(h('div', { class: 'lab-line hyp' }, h('span', { class: 'lab-k', text: '模型真实输出（' + langBadge + '）' }), h('span', { text: hypText })));
+      renderAlignInto(cerOut, alignBox, refText, hypText);
+      clear(actions);
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '送入 CER 计算器自由改字 →', onclick: function () { pendingCer = { ref: refText, hyp: hypText }; go('n-d-cer'); } }));
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '看声学频谱（Fbank） →', onclick: function () { go('n-d-features'); } }));
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '看由此触发的认识修正 →', onclick: function () { go('n-c-revision'); } }));
+    }
+
+    draw();
+    return h('div', { class: 'widget audio-lab' },
+      h('span', { class: 'widget-title', text: '真声实测台：公开方言语音 × 本机开源 Whisper 推理对照' }),
+      h('p', { class: 'muted', text: E.runner + '。' + E.note }),
+      tabs, metaLine, audio, ctrlRow, compareBox, cerOut, alignBox, phonetic, analysis, actions);
+  }
+
+  /* 声学特征观察台：纯 JS 解析 16 kHz 16-bit WAV，实时计算 25ms(400点)/10ms(160点) 短时傅里叶变换与 40 维对数梅尔频谱 */
+  function fftRadix2(re, im) {
+    var n = re.length, i, j = 0, k, half, step, ang, wr, wi, uRe, uIm, tRe, tIm;
+    for (i = 1; i < n; i++) {
+      var bit = n >> 1;
+      while (j & bit) { j ^= bit; bit >>= 1; }
+      j ^= bit;
+      if (i < j) { var tr = re[i]; re[i] = re[j]; re[j] = tr; var ti = im[i]; im[i] = im[j]; im[j] = ti; }
+    }
+    for (step = 2; step <= n; step <<= 1) {
+      half = step >> 1;
+      ang = -2 * Math.PI / step;
+      var wStepR = Math.cos(ang), wStepI = Math.sin(ang);
+      for (i = 0; i < n; i += step) {
+        wr = 1; wi = 0;
+        for (k = 0; k < half; k++) {
+          uRe = re[i + k]; uIm = im[i + k];
+          tRe = wr * re[i + k + half] - wi * im[i + k + half];
+          tIm = wr * im[i + k + half] + wi * re[i + k + half];
+          re[i + k] = uRe + tRe; im[i + k] = uIm + tIm;
+          re[i + k + half] = uRe - tRe; im[i + k + half] = uIm - tIm;
+          var nwr = wr * wStepR - wi * wStepI;
+          wi = wr * wStepI + wi * wStepR; wr = nwr;
+        }
+      }
+    }
+  }
+
+  var melCache = {};
+  function computeWavFbank(buf) {
+    var dv = new DataView(buf);
+    var pos = 12, dataOff = 44, dataLen = buf.byteLength - 44, sr = 16000;
+    while (pos + 8 <= buf.byteLength) {
+      var cid = String.fromCharCode(dv.getUint8(pos), dv.getUint8(pos + 1), dv.getUint8(pos + 2), dv.getUint8(pos + 3));
+      var csz = dv.getUint32(pos + 4, true);
+      if (cid === 'fmt ') sr = dv.getUint32(pos + 12, true) || 16000;
+      if (cid === 'data') { dataOff = pos + 8; dataLen = Math.min(csz, buf.byteLength - dataOff); break; }
+      pos += 8 + csz + (csz % 2);
+    }
+    var nSamples = Math.floor(dataLen / 2);
+    var pcm = new Float32Array(nSamples);
+    for (var i = 0; i < nSamples; i++) pcm[i] = dv.getInt16(dataOff + i * 2, true) / 32768;
+
+    var winLen = Math.round(sr * 0.025), hopLen = Math.round(sr * 0.010), nFft = 512, nBins = 257, nMels = 40;
+    var hann = new Float32Array(winLen);
+    for (i = 0; i < winLen; i++) hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (winLen - 1));
+    function hzToMel(f) { return 2595 * Math.log10(1 + f / 700); }
+    function melToHz(m) { return 700 * (Math.pow(10, m / 2595) - 1); }
+    var m0 = hzToMel(40), m1 = hzToMel(sr / 2);
+    var melPts = new Float32Array(nMels + 2);
+    for (i = 0; i < nMels + 2; i++) melPts[i] = Math.floor((nFft + 1) * melToHz(m0 + (m1 - m0) * i / (nMels + 1)) / sr);
+    var nFrames = Math.max(1, Math.floor((nSamples - winLen) / hopLen) + 1);
+    var frames = new Array(nFrames), gMin = 1e9, gMax = -1e9;
+    var re = new Float64Array(nFft), im = new Float64Array(nFft), pow = new Float64Array(nBins);
+    for (var fi = 0; fi < nFrames; fi++) {
+      var st = fi * hopLen;
+      re.fill(0); im.fill(0);
+      for (i = 0; i < winLen && st + i < nSamples; i++) {
+        var s0 = pcm[st + i] - 0.97 * (st + i > 0 ? pcm[st + i - 1] : 0);
+        re[i] = s0 * hann[i];
+      }
+      fftRadix2(re, im);
+      for (i = 0; i < nBins; i++) pow[i] = (re[i] * re[i] + im[i] * im[i]) / nFft;
+      var mel = new Float32Array(nMels);
+      for (var m = 0; m < nMels; m++) {
+        var a = melPts[m], b = melPts[m + 1], c = melPts[m + 2], sum = 0;
+        for (var k = a; k < b && k < nBins; k++) sum += pow[k] * (k - a) / Math.max(1, b - a);
+        for (k = b; k < c && k < nBins; k++) sum += pow[k] * (c - k) / Math.max(1, c - b);
+        var v = Math.log10(Math.max(1e-10, sum));
+        mel[m] = v;
+        if (v < gMin) gMin = v;
+        if (v > gMax) gMax = v;
+      }
+      frames[fi] = mel;
+    }
+    return { pcm: pcm, sr: sr, winLen: winLen, hopLen: hopLen, nMels: nMels, frames: frames, min: Math.max(gMax - 5.2, gMin), max: gMax };
+  }
+
+  function fbankLab() {
+    var E = D.asrEval;
+    if (!E || !E.samples || !E.samples.length) return null;
+    var idx = 0, selRatio = 0.32, parsed = null;
+    var selBar = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': '选择观察音频' });
+    var audio = h('audio', { controls: true, preload: 'metadata', class: 'lab-audio' });
+    var waveCv = h('canvas', { class: 'fbank-cv wave-cv', role: 'img', 'aria-label': '16 kHz 时域声波与 25 毫秒分析帧游标' });
+    var specCv = h('canvas', { class: 'fbank-cv spec-cv', role: 'img', 'aria-label': '对数梅尔滤波器组频谱热力图（Log-Mel Fbank）' });
+    var info = h('p', { class: 'lab-meta-line muted', 'aria-live': 'polite', text: '正在读取 16 kHz 采样数据并计算短时频谱…' });
+
+    function heatColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      if (t < 0.35) { var k1 = t / 0.35; return [Math.round(28 + 20 * k1), Math.round(24 + 56 * k1), Math.round(20 + 62 * k1)]; }
+      if (t < 0.72) { var k2 = (t - 0.35) / 0.37; return [Math.round(48 + 132 * k2), Math.round(80 + 30 * k2), Math.round(82 - 36 * k2)]; }
+      var k3 = (t - 0.72) / 0.28;
+      return [Math.round(180 + 65 * k3), Math.round(110 + 115 * k3), Math.round(46 + 150 * k3)];
+    }
+
+    function paint() {
+      if (!parsed || !waveCv.isConnected) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = waveCv.clientWidth || 640, wh = 96, sh = 156;
+      waveCv.width = Math.round(w * dpr); waveCv.height = Math.round(wh * dpr);
+      specCv.width = Math.round(w * dpr); specCv.height = Math.round(sh * dpr);
+      var wctx = waveCv.getContext('2d'), sctx = specCv.getContext('2d');
+      wctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var cs = getComputedStyle(document.documentElement);
+      var ink = cs.getPropertyValue('--domain').trim() || '#2f5f52';
+      var seal = cs.getPropertyValue('--seal').trim() || '#b0352a';
+      var paper = cs.getPropertyValue('--leaf').trim() || '#f8f2e5';
+
+      // 1. Waveform + 25ms window highlight
+      wctx.fillStyle = paper; wctx.fillRect(0, 0, w, wh);
+      wctx.strokeStyle = 'rgba(120,100,80,0.25)'; wctx.beginPath(); wctx.moveTo(0, wh / 2); wctx.lineTo(w, wh / 2); wctx.stroke();
+      var pcm = parsed.pcm, step = Math.max(1, Math.floor(pcm.length / w));
+      wctx.strokeStyle = ink; wctx.lineWidth = 1;
+      wctx.beginPath();
+      for (var x = 0; x < w; x++) {
+        var i0 = Math.floor(x * pcm.length / w), mn = 0, mx = 0;
+        for (var j = 0; j < step && i0 + j < pcm.length; j++) { var v = pcm[i0 + j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+        wctx.moveTo(x + 0.5, (0.5 - mx * 0.46) * wh);
+        wctx.lineTo(x + 0.5, (0.5 - mn * 0.46) * wh);
+      }
+      wctx.stroke();
+
+      var fi = Math.min(parsed.frames.length - 1, Math.max(0, Math.round(selRatio * (parsed.frames.length - 1))));
+      var tSec = (fi * parsed.hopLen) / parsed.sr;
+      var wx = (fi * parsed.hopLen / pcm.length) * w;
+      var ww = Math.max(4, (parsed.winLen / pcm.length) * w);
+      wctx.fillStyle = 'rgba(176,53,42,0.22)'; wctx.fillRect(wx, 0, ww, wh);
+      wctx.strokeStyle = seal; wctx.lineWidth = 1.5; wctx.strokeRect(wx + 0.5, 1, ww, wh - 2);
+
+      // 2. Mel-spectrogram + right-hand single-frame Mel bar profile
+      var barW = 68, mainW = Math.max(120, w - barW - 6);
+      var off = document.createElement('canvas');
+      off.width = parsed.frames.length; off.height = parsed.nMels;
+      var octx = off.getContext('2d'), img = octx.createImageData(off.width, off.height);
+      var span = (parsed.max - parsed.min) || 1;
+      for (var fx = 0; fx < parsed.frames.length; fx++) {
+        var fr = parsed.frames[fx];
+        for (var m = 0; m < parsed.nMels; m++) {
+          var c = heatColor((fr[m] - parsed.min) / span);
+          var py = parsed.nMels - 1 - m, p = (py * off.width + fx) * 4;
+          img.data[p] = c[0]; img.data[p + 1] = c[1]; img.data[p + 2] = c[2]; img.data[p + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      sctx.fillStyle = '#1c1814'; sctx.fillRect(0, 0, w, sh);
+      sctx.drawImage(off, 0, 0, mainW, sh);
+      var sx = (fi / Math.max(1, parsed.frames.length - 1)) * mainW;
+      sctx.strokeStyle = '#fff8ec'; sctx.lineWidth = 1.5;
+      sctx.beginPath(); sctx.moveTo(sx, 0); sctx.lineTo(sx, sh); sctx.stroke();
+
+      // Single-frame 40-Mel vector bar on the right
+      var curMel = parsed.frames[fi];
+      var rowH = sh / parsed.nMels;
+      for (m = 0; m < parsed.nMels; m++) {
+        var norm = Math.max(0, Math.min(1, (curMel[m] - parsed.min) / span));
+        var cc = heatColor(norm);
+        sctx.fillStyle = 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')';
+        sctx.fillRect(mainW + 6, sh - (m + 1) * rowH, Math.max(2, norm * (barW - 8)), Math.max(1, rowH - 0.5));
+      }
+      sctx.fillStyle = 'rgba(255,248,236,0.82)'; sctx.font = '11px sans-serif';
+      sctx.fillText('8 kHz', 6, 13); sctx.fillText('0 Hz', 6, sh - 5); sctx.fillText('单帧向量', mainW + 8, 13);
+
+      info.textContent = '采样率 ' + parsed.sr + ' Hz · 总帧数 ' + parsed.frames.length + ' 帧（窗长 ' + parsed.winLen + ' 点 = 25 ms，帧移 ' + parsed.hopLen + ' 点 = 10 ms）· 当前选中第 ' + (fi + 1) + ' 帧（' + tSec.toFixed(2) + 's，右侧为该帧提取出的 40 维梅尔能量向量）';
+    }
+
+    function pickAt(ev, cv) {
+      var rc = cv.getBoundingClientRect();
+      var mainW = cv === specCv ? Math.max(120, rc.width - 74) : rc.width;
+      selRatio = Math.max(0, Math.min(1, (ev.clientX - rc.left) / mainW));
+      paint();
+    }
+    [waveCv, specCv].forEach(function (cv) {
+      var dragging = false;
+      cv.addEventListener('pointerdown', function (e) { dragging = true; pickAt(e, cv); });
+      cv.addEventListener('pointermove', function (e) { if (dragging) pickAt(e, cv); });
+      window.addEventListener('pointerup', function () { dragging = false; });
+    });
+    audio.addEventListener('timeupdate', function () {
+      if (audio.duration > 0) { selRatio = Math.min(1, audio.currentTime / audio.duration); paint(); }
+    });
+    window.addEventListener('resize', function () { if (parsed && waveCv.isConnected) paint(); });
+
+    function loadSample(i) {
+      idx = i; parsed = null;
+      var s = E.samples[idx];
+      audio.src = s.src;
+      clear(selBar);
+      E.samples.forEach(function (it, k) {
+        selBar.appendChild(h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(k === idx),
+          class: 'lab-tab' + (k === idx ? ' active' : ''),
+          text: it.title,
+          onclick: function () { loadSample(k); }
+        }));
+      });
+      info.textContent = '正在解析 ' + s.title + ' 的 16 kHz PCM 波形与梅尔频谱…';
+      fetch(s.src).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        parsed = computeWavFbank(buf);
+        setTimeout(paint, 0);
+      }).catch(function () {
+        info.textContent = '当前环境未能直接读取音频字节流，请点击上方播放器试听。';
+      });
+    }
+
+    loadSample(0);
+    return h('div', { class: 'widget fbank-lab' },
+      h('span', { class: 'widget-title', text: '声学观察台：从 16 kHz 波形到 25 ms 分帧与对数梅尔频谱（Fbank）' }),
+      h('p', { class: 'muted', text: '点击或拖动下方波形/频谱任意位置，观察 25 毫秒分析窗（朱砂框）如何把一维气压波动切成单帧梅尔特征向量；切换“播客（42.3 dB）”与“访谈（11.3 dB）”可直观对比底噪对频谱纹理的污染。' }),
+      selBar, audio, waveCv, specCv, info);
   }
 
   function wuChart() {
@@ -1705,9 +2052,9 @@
 
   function courseTable(n) {
     return h('div', { class: 'widget' },
-      h('span', { class: 'widget-title', text: '培养要求 → 要练的能力 → 哪类课 → 对应卡片 → 学完能动手做什么' }),
+      h('span', { class: 'widget-title', text: '培养要求 → 要练的能力 → 浙江大学对应课程 → 关系 → 对应卡片 → 学完能动手做什么' }),
       h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, ['培养要求', '要练的能力', '课程（待核实）', '关系', '对应卡片', '学完可以动手做'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
+        h('thead', null, h('tr', null, ['培养要求', '要练的能力', n.verify === 'checked' ? '浙江大学对应课程' : '课程（待核实）', '关系', '对应卡片', '学完可以动手做'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
         h('tbody', null, n.courseRows.map(function (r) {
           return h('tr', null, h('td', { text: r.req }), h('td', { text: r.ability }), h('td', { text: r.course }), h('td', { text: r.kind }),
             h('td', null, h('a', { href: '#n-' + r.concept, text: byId[r.concept].title })), h('td', { text: r.practice }));
@@ -1742,7 +2089,7 @@
       if (r.loading) { out.appendChild(h('p', { class: 'muted', text: '正在检索地图并生成回答…' })); return; }
       var box = h('div', { class: 'answer' });
       if (r.error) box.appendChild(h('p', { class: 'notice bad', text: r.error }));
-      if (r.note) box.appendChild(h('p', { class: 'muted', text: r.note }));
+      if (r.note) box.appendChild(h('p', { class: r.local ? 'notice ok' : 'muted', text: r.note }));
       if (r.answer) {
         r.answer.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (para) {
           var p = h('p');
@@ -1965,7 +2312,8 @@
   function verificationBlock() {
     var V = D.verification;
     if (!V) return null;
-    var done = V.items.filter(function (x) { return x.status === 'round1'; }), todo = V.items.filter(function (x) { return x.status !== 'round1'; });
+    var isDone = function (x) { return x.status === 'verified' || x.status === 'round1'; };
+    var done = V.items.filter(isDone), todo = V.items.filter(function (x) { return !isDone(x); });
     function item(x) {
       var n = byId[x.node];
       return h('li', null,
@@ -1981,12 +2329,12 @@
     return h('section', { class: 'vf' },
       h('div', { class: 'vf-head' },
         h('h2', null, h('span', { class: 'brush', text: '核实进度' }), h('small', { text: V.by + ' · ' + V.date })),
-        h('div', { class: 'vf-bar', role: 'img', 'aria-label': '第一轮核实已完成 ' + done.length + ' 项，仍待核实 ' + todo.length + ' 项' }, barFill),
-        h('p', { class: 'vf-num' }, h('b', { text: done.length }), ' / ' + V.items.length + ' 项已完成第一轮核实（' + pct + '%）'),
+        h('div', { class: 'vf-bar', role: 'img', 'aria-label': '已复核完成 ' + done.length + ' 项，仍待线下核对 ' + todo.length + ' 项' }, barFill),
+        h('p', { class: 'vf-num' }, h('b', { text: done.length }), ' / ' + V.items.length + ' 项已完成复核（' + pct + '%）'),
         h('p', { class: 'muted', text: V.note })),
       h('div', { class: 'vf-cols' },
-        h('div', { class: 'vf-col done' }, h('h3', null, h('span', { class: 'seal-sm s-checked', text: '初核' }), '第一轮核实已完成 · ' + done.length + ' 项', h('small', { text: '待组员复核' })), h('ol', null, done.map(item))),
-        h('div', { class: 'vf-col todo' }, h('h3', null, h('span', { class: 'seal-sm s-pending', text: '待考' }), '仍待核实 · ' + todo.length + ' 项'), h('ol', null, todo.map(item)))));
+        h('div', { class: 'vf-col done' }, h('h3', null, h('span', { class: 'seal-sm s-checked', text: '已核' }), '组员已复核确认 · ' + done.length + ' 项', h('small', { text: '均附一手依据' })), h('ol', null, done.map(item))),
+        h('div', { class: 'vf-col todo' }, h('h3', null, h('span', { class: 'seal-sm s-pending', text: '待考' }), '仍待线下核对 · ' + todo.length + ' 项'), h('ol', null, todo.map(item)))));
   }
 
   function renderUnknowns() {

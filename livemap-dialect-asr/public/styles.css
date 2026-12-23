@@ -1265,3 +1265,30 @@ main#view { overflow-x: clip; }
 .lgd-cross { width: 24px; border-top: 1.5px dashed var(--ink); opacity: .6; }
 .lgd-quest { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; background: var(--seal); color: #fff8ec; font-family: var(--brush); font-size: 11px; }
 .lgd-catseal { width: 16px; height: 16px; line-height: 14px; text-align: center; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--leaf); color: var(--ink); font-family: var(--brush); font-size: 10px; }
+
+/* ---------- v0.7 真声实测台、声学频谱观察台与预设栏 ---------- */
+.lab-presets, .lab-tabs, .lab-switches, .lab-actions, .lab-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; min-width: 0; }
+.preset-btn, .lab-tab {
+  border: 1px dashed var(--line-strong); background: var(--leaf); color: var(--body);
+  padding: 4px 10px; font-size: .8125rem; cursor: pointer; border-radius: 2px; text-align: left;
+}
+.preset-btn:hover, .lab-tab:hover { border-color: var(--seal); color: var(--seal); }
+.lab-tab.active, .lab-tab[aria-selected="true"] { border-style: solid; border-color: var(--seal); background: var(--seal); color: #fff8ec; font-weight: 800; }
+.lab-audio { width: 100%; max-width: 100%; height: 40px; }
+.lab-src-link { font-size: .8125rem; font-weight: 700; margin-left: auto; }
+.lab-pill-group { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-strong); background: var(--leaf); padding: 2px; gap: 2px; max-width: 100%; }
+.lab-pill-group button { border: 0; background: none; padding: 3px 10px; font-size: .8125rem; cursor: pointer; color: var(--body); }
+.lab-pill-group button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 800; }
+.lab-compare { display: grid; gap: 6px; padding: 10px 12px; background: var(--leaf); border: 1px solid var(--line); }
+.lab-line { display: grid; gap: 2px; font-size: .96875rem; overflow-wrap: anywhere; }
+.lab-line.hyp { border-top: 1px dashed var(--line-strong); padding-top: 6px; }
+.lab-k { font-size: .75rem; color: var(--muted); letter-spacing: .08em; }
+.lab-note, .lab-analysis, .lab-meta-line { font-size: .875rem; line-height: 1.7; }
+.lab-analysis { padding: 8px 12px; background: var(--leaf); border-left: 3px solid var(--domain); color: var(--ink); }
+.fbank-cv { display: block; width: 100%; max-width: 100%; border: 1px solid var(--line-strong); cursor: crosshair; touch-action: none; }
+.wave-cv { height: 96px; background: var(--leaf); }
+.spec-cv { height: 156px; background: #1c1814; }
+@media (max-width: 600px) {
+  .lab-src-link { margin-left: 0; }
+  .lab-actions .btn { width: 100%; justify-content: center; }
+}
