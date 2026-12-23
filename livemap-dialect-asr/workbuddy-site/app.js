@@ -108,12 +108,21 @@
       ask: function (mode, q, focus) {
         var cards = C.retrieve(D, INDEX, q, 6, focus), ids = cards.map(function (c) { return c.id; });
         if (!cards.length) return Promise.resolve({ answer: '', context: [], note: '地图里没有找到与这个问题相关的卡片。' });
-        if (!B.askModel) return Promise.resolve({ error: '网站尚未接入大模型，下面只列出相关卡片。', context: ids });
+        function fallbackLocal(reason) {
+          var loc = C.localAnswer(D, mode, q, cards);
+          return {
+            answer: loc.text, cited: loc.cited, removed: 0, context: ids, local: true,
+            note: '当前处于免登录本地证据模式' + (reason ? '（' + reason + '）' : '') + '：以下回答由本站引文引擎直接摘编自地图卡片原文与关联，不补充地图外信息。'
+          };
+        }
+        if (!B.askModel) return Promise.resolve(fallbackLocal('未接入云端大模型'));
         var p = C.buildPrompt(D, mode, q, cards);
         return Promise.resolve().then(function () { return B.askModel({ system: p.system, user: p.user, mode: mode, question: q }); }).then(function (text) {
           var v = C.validateCitations(String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(), ids);
           return { answer: v.text, cited: v.cited, removed: v.removed, context: ids };
-        }).catch(function (e) { return { error: '大模型暂时不可用（' + (e && e.message || '') + '）。下面列出相关卡片。', context: ids }; });
+        }).catch(function (e) {
+          return fallbackLocal(e && e.message ? e.message.replace(/。$/, '') : '云端模型暂不可用');
+        });
       }
     };
     return api;
@@ -227,15 +236,21 @@
         return db.doc('fbadmin/' + id).set(data);
       },
       ask: function (mode, q, focus) {
-        if (!sample) return Promise.resolve({ error: '预览环境没有可用的 AI 能力；下面只列出相关卡片。', context: retrieveIds(q, focus) });
         var cards = C.retrieve(D, INDEX, q, 6, focus);
         var ids = cards.map(function (c) { return c.id; });
+        if (!cards.length) return Promise.resolve({ answer: '', context: [], note: '地图里没有找到与这个问题相关的卡片。' });
+        function fallbackPreview() {
+          var loc = C.localAnswer(D, mode, q, cards);
+          return { answer: loc.text, cited: loc.cited, removed: 0, context: ids, local: true, note: '当前预览环境使用本地地图证据摘编模式回答：' };
+        }
+        if (!sample) return Promise.resolve(fallbackPreview());
         var p = C.buildPrompt(D, mode, q, cards);
         return sample(p.system + '\n\n' + p.user, { cache: false }).then(function (r) {
           var v = C.validateCitations(String(r.text || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(), ids);
           return { answer: v.text, cited: v.cited, removed: v.removed, context: ids };
         }).catch(function (e) {
-          return { error: (e && e.code === 'rate_limited') ? '提问太频繁了，请稍后再试。' : 'AI 暂时不可用。下面列出相关卡片。', context: ids };
+          if (e && e.code === 'rate_limited') return { error: '提问太频繁了，请稍后再试。', context: ids };
+          return fallbackPreview();
         });
       }
     };
@@ -253,14 +268,24 @@
   var current = { route: '', map: '' };
   var pendingPrefill = null;
   var pendingAsk = null;
+  var pendingCer = null;
+  var NODE_ALIAS = { 'e-privacy': 'e-rule-consent', 'c-third': 'c-third-lens' };
 
   function parseHash() {
-    var raw = decodeURIComponent((location.hash || '').replace(/^#/, ''));
-    if (raw.indexOf('n-') === 0 && byId[raw.slice(2)]) return { route: byId[raw.slice(2)].map, node: raw.slice(2) };
+    var raw = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
+    if (raw.indexOf('n-') === 0) {
+      var cand = NODE_ALIAS[raw.slice(2)] || raw.slice(2);
+      if (byId[cand]) return { route: byId[cand].map, node: cand };
+    }
+    var direct = NODE_ALIAS[raw] || raw;
+    if (byId[direct]) return { route: byId[direct].map, node: direct };
     if (raw.indexOf('fb-') === 0) return { route: 'feedback', fbId: raw.slice(3) };
     if (raw.indexOf('v-') === 0) return { route: 'updates', ver: raw };
     if (raw.indexOf('g-') === 0) return { route: 'glossary', term: raw };
-    var known = ['home', 'atlas', 'domain', 'eco', 'cog', 'ask', 'updates', 'feedback', 'unknowns', 'review', 'glossary'];
+    var at = /^atlas-([1-9])$/.exec(raw);
+    if (at && D.quest.steps[at[1] - 1]) return { route: 'atlas', step: at[1] - 1 };
+    if (raw.indexOf('k-') === 0) return { route: 'unknowns', key: raw };
+    var known = ['home', 'atlas', 'domain', 'eco', 'cog', 'listen', 'compare', 'ask', 'updates', 'feedback', 'unknowns', 'review', 'glossary'];
     return { route: known.indexOf(raw) >= 0 ? raw : 'home' };
   }
 
@@ -299,23 +324,25 @@
     current.route = route;
     closeDrawer(true);
     document.querySelectorAll('.nav a, .drawer a[data-route], .tabbar a').forEach(function (a) {
-      if (a.dataset.route === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (a.dataset.route === (route === 'compare' && !a.closest('.drawer') ? 'listen' : route)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     clear(view);
     var page;
     if (route === 'domain' || route === 'eco' || route === 'cog') page = renderMap(route);
-    else if (route === 'atlas') page = renderAtlasPage();
+    else if (route === 'atlas') page = renderAtlasPage(opts.step);
+    else if (route === 'listen') page = Lab.listen();
+    else if (route === 'compare') page = Lab.compare();
     else if (route === 'ask') page = renderAsk();
     else if (route === 'updates') page = renderUpdates(opts.ver);
     else if (route === 'feedback') page = renderFeedback(opts.fbId);
-    else if (route === 'unknowns') page = renderUnknowns();
+    else if (route === 'unknowns') page = renderUnknowns(opts.key);
     else if (route === 'review') page = renderReview();
     else if (route === 'glossary') page = renderGlossary(opts.term);
     else page = renderHome();
     view.appendChild(page);
-    var titles = { home: '', atlas: '舆图', domain: '领域地图', eco: '生态地图', cog: '认知地图', ask: '问津 · 问地图', updates: '修志 · 更新记录', feedback: '题跋 · 反馈与建议', unknowns: '存疑 · 未知清单', review: '观画 · 互评导览', glossary: '释名 · 术语词典' };
+    var titles = { home: '', atlas: '舆图', domain: '领域地图', eco: '生态地图', cog: '认知地图', listen: '试音 · 语音测试', compare: '实测对照面板', ask: '问津 · 问地图', updates: '修志 · 更新记录', feedback: '题跋 · 反馈与建议', unknowns: '存疑 · 未知清单', review: '观画 · 互评导览', glossary: '释名 · 术语词典' };
     document.title = (titles[route] ? titles[route] + ' · ' : '') + D.meta.siteName;
-    if (!opts.keepScroll && !opts.fbId && !opts.ver && !opts.term) window.scrollTo(0, 0);
+    if (!opts.keepScroll && !opts.fbId && !opts.ver && !opts.term && !opts.key) window.scrollTo(0, 0);
     if (!opts.keepScroll) revealIn(view);
   }
 
@@ -324,7 +351,7 @@
   var revealIO = (!REDUCE_MOTION && 'IntersectionObserver' in window) ? new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); revealIO.unobserve(en.target); } });
   }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 }) : null;
-  var REVEAL_SEL = '.page-head, .map-head, .section-head, .atlas, .window, .gate, .quest, .ledger a, .stele, .fanli, .cat-head, .cards > .card, .deck, .gl-item, .vf, .unk-group, .fb-item, .tasks > div, .dims li, details.ver, .answer, .form';
+  var REVEAL_SEL = '.page-head, .map-head, .section-head, .atlas, .gate, .quest, .ledger a, .stele, .fanli, .cat-head, .cards > .card, .deck, .gl-item, .vf, .unk-group, .fb-item, .tasks > div, .dims li, details.ver, .answer, .form, .sheet, .kq';
   function revealIn(root) {
     if (!revealIO || !root) return;
     var seen = new Map();
@@ -354,6 +381,8 @@
   function go(hash) {
     if (location.hash === '#' + hash) onRoute(); else location.hash = hash;
   }
+
+  var Lab = window.LiveMapLab({ h: h, D: D, C: C, go: go, pageHead: function () { return pageHead.apply(null, arguments); } });
 
   /* ---------- 首页与舆图 ---------- */
   var MAP_GLYPH = { domain: '山', eco: '水', cog: '亭' };
@@ -412,6 +441,7 @@
     }
     readColors();
     if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+    window.addEventListener('lm-theme', readColors);
     requestAnimationFrame(frame);
   }
 
@@ -531,7 +561,31 @@
     });
 
     // 关联：墨线
-    var edges = s('g', { class: 'edges' }), seen = {}, edgeEls = [];
+    var edges = s('g', { class: 'edges' }), seen = {}, edgeEls = [], held = null;
+    function offAll() {
+      svg.classList.remove('focusing');
+      svg.querySelectorAll('.on, .near').forEach(function (x) { x.classList.remove('on'); x.classList.remove('near'); });
+      if (held != null) holdStep(held);
+    }
+    function edgeOn(e) {
+      offAll();
+      svg.querySelectorAll('.on, .near').forEach(function (x) { x.classList.remove('on'); x.classList.remove('near'); });
+      svg.classList.add('focusing'); e.classList.add('on');
+      [e.dataset.a, e.dataset.b].forEach(function (id) { nodeEls[id].classList.add('near'); });
+      showEdge(e.dataset.a, e.dataset.b);
+    }
+    function holdStep(i) {
+      var id = D.quest.steps[i].node, nx = D.quest.steps[i + 1];
+      svg.classList.add('focusing');
+      edgeEls.forEach(function (e) {
+        var hit = e.dataset.a === id || e.dataset.b === id;
+        e.classList.toggle('on', hit);
+        if (hit) nodeEls[e.dataset.a === id ? e.dataset.b : e.dataset.a].classList.add('near');
+      });
+      lightFlows(flows, id);
+      nodeEls[id].classList.add('on');
+      if (nx) nodeEls[nx.node].classList.add('near');
+    }
     D.nodes.forEach(function (n) {
       if (!pos[n.id]) return; // 关系线另画
       (n.links || []).forEach(function (l) {
@@ -543,7 +597,15 @@
         var cross = n.map !== byId[l.to].map;
         var e = s('path', { d: 'M' + p[0] + ',' + p[1] + ' Q' + cx + ',' + cy + ' ' + q[0] + ',' + q[1], class: 'edge' + (cross ? ' cross' : '') + (l.inferred ? ' inferred' : '') });
         e.dataset.a = n.id; e.dataset.b = l.to;
+        if (STEP_PAIR[key] != null) e.classList.add('quest');
         edges.appendChild(e); edgeEls.push(e);
+        // 墨线太细，另铺一条看不见的宽线接鼠标和手指
+        var hit = s('path', { d: e.getAttribute('d'), class: 'edge-hit' });
+        hit.appendChild(s('title', {}, n.title + ' → ' + byId[l.to].title + '：' + l.why));
+        hit.addEventListener('mouseenter', function () { edgeOn(e); });
+        hit.addEventListener('mouseleave', offAll);
+        hit.addEventListener('click', function () { edgeOn(e); });
+        edges.appendChild(hit);
       });
     });
     svg.appendChild(edges);
@@ -559,15 +621,26 @@
       qd += ' Q' + ((p0[0] + p1[0]) / 2 + (p1[1] - p0[1]) * 0.15) + ',' + ((p0[1] + p1[1]) / 2 - (p1[0] - p0[0]) * 0.15) + ' ' + p1[0] + ',' + p1[1];
     }
     svg.appendChild(s('path', { d: qd, class: 'route' }));
+    var leg = s('path', { d: '', class: 'route-leg' });
+    svg.appendChild(leg);
+    var legs = qd.split(' Q');
+    function legOf(i) { // 第 i 站走到下一站的那一段
+      if (i == null || i >= qpts.length - 1) return '';
+      return 'M' + qpts[i][0] + ',' + qpts[i][1] + ' Q' + legs[i + 1];
+    }
 
     // 地点
     var note = h('div', { class: 'atlas-note', 'aria-live': 'polite' });
     function showNote(n) {
       clear(note);
-      if (!n) { note.appendChild(h('p', { class: 'muted', text: focus ? '这是' + D.maps[focus].name + '在舆图上的一角。把鼠标移到地点上看简介，点击打开详情；淡色的是另外两张地图的地点，墨线连到它们。' : '把鼠标移到地点上看简介，点击打开详情；点“山、水、亭”大字进入整张地图。朱色虚线是主线。' })); return; }
+      if (!n) { note.appendChild(h('p', { class: 'muted', text: focus ? '这是' + D.maps[focus].name + '在舆图上的一角。把鼠标移到地点上看简介，点击打开详情；淡色的是另外两张地图的地点，墨线连到它们。' : '把鼠标移到地点上看简介，点击打开详情；点“山、水、亭”大字进入整张地图。点墨线可以看它为什么连着这两张卡片。' })); return; }
       note.appendChild(h('div', { class: 'note-top' }, h('span', { class: 'chip map-' + n.map, text: MAP_GLYPH[n.map] + ' · ' + catName(n) }), (n.plain ? null : h('span', { class: 'seal-sm s-' + n.verify, text: SEAL[n.verify] }))));
       note.appendChild(h('b', { text: n.title }));
       note.appendChild(h('p', { text: n.oneLine }));
+    }
+    function showEdge(a, b) {
+      clear(note);
+      linksBetween(a, b).forEach(function (x) { note.appendChild(inkRow(x)); });
     }
     var nodesG = s('g', { class: 'places' });
     var questIdx = {};
@@ -599,6 +672,7 @@
       if (c) g.appendChild(s('circle', { cx: -14, cy: -14, r: 5, class: 'fbdot' }));
       g.appendChild(s('title', {}, n.title));
       function on() {
+        svg.querySelectorAll('.on, .near').forEach(function (x) { x.classList.remove('on'); x.classList.remove('near'); });
         svg.classList.add('focusing');
         g.classList.add('on');
         edgeEls.forEach(function (e) {
@@ -609,12 +683,8 @@
         lightFlows(flows, n.id);
         showNote(n);
       }
-      function off() {
-        svg.classList.remove('focusing');
-        svg.querySelectorAll('.on, .near').forEach(function (x) { x.classList.remove('on'); x.classList.remove('near'); });
-      }
       g.addEventListener('mouseenter', on); g.addEventListener('focus', on);
-      g.addEventListener('mouseleave', off); g.addEventListener('blur', off);
+      g.addEventListener('mouseleave', offAll); g.addEventListener('blur', offAll);
       g.addEventListener('click', function () { openerEl = g; go('n-' + n.id); });
       g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openerEl = g; go('n-' + n.id); } });
       nodeEls[n.id] = g;
@@ -639,13 +709,23 @@
     var legend = h('div', { class: 'atlas-legend' },
       focus ? h('a', { href: '#atlas', class: 'lg lg-back', text: '← 展开全幅舆图' }) : null,
       MAP_KEYS.map(function (k) {
-        return h('a', { href: '#' + k, class: 'lg lg-' + k, 'aria-current': focus === k ? 'page' : null }, h('i', { class: 'lg-mark' }), h('b', { text: MAP_GLYPH[k] }), D.maps[k].name + ' · ' + D.nodes.filter(function (n) { return n.map === k && !n.flow; }).length + ' 处');
+        var pCnt = D.nodes.filter(function (n) { return n.map === k && !n.flow; }).length;
+        var fCnt = D.nodes.filter(function (n) { return n.map === k && n.flow; }).length;
+        return h('a', { href: '#' + k, class: 'lg lg-' + k, 'aria-current': focus === k ? 'page' : null }, h('i', { class: 'lg-mark' }), h('b', { text: MAP_GLYPH[k] }), D.maps[k].name + ' · ' + pCnt + ' 处' + (fCnt ? ' + ' + fCnt + ' 碰撞线' : ''));
       }),
-      h('span', { class: 'lg lg-route' }, h('i'), '朱线 · 主线'),
-      h('span', { class: 'lg lg-cross' }, h('i'), '墨线 · 跨图关联'));
-    return h('figure', { class: 'atlas' + (compact ? ' compact' : '') + (focus ? ' is-focus-map' : '') },
+      h('span', { class: 'lg lg-route' }, h('i'), '朱线 · 阅读的先后'),
+      h('span', { class: 'lg lg-cross' }, h('i'), '墨线 · 两张卡片为什么有关'));
+    var fig = h('figure', { class: 'atlas' + (compact ? ' compact' : '') + (focus ? ' is-focus-map' : '') },
       h('div', { class: 'atlas-scroll' }, h('div', { class: 'atlas-canvas' }, svg)),
       h('figcaption', { class: 'atlas-foot' }, legend, note));
+    fig.setStep = function (i) {
+      held = i; offAll(); leg.setAttribute('d', legOf(i));
+      if (i == null) return;
+      var sc = fig.querySelector('.atlas-scroll');
+      if (sc.scrollWidth > sc.clientWidth) sc.scrollTo({ left: qpts[i][0] / 1600 * sc.scrollWidth - sc.clientWidth / 2, behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
+    };
+    fig.setInk = function (k) { svg.classList.remove('ink-quest', 'ink-cross'); if (k) svg.classList.add('ink-' + k); };
+    return fig;
   }
 
   /* ---------- 三张分图：领域是登山图，生态是江流图，认知是园林图 ----------
@@ -1033,11 +1113,86 @@
       h('figcaption', { class: 'atlas-foot' }, legend, note));
   }
 
-  function renderAtlasPage() {
+  /* 两张卡片之间的墨线（两边都可能写了理由，一起列出） */
+  function linksBetween(a, b) {
+    var out = [];
+    [[a, b], [b, a]].forEach(function (p) {
+      (byId[p[0]].links || []).forEach(function (l) { if (l.to === p[1]) out.push({ a: p[0], b: p[1], l: l }); });
+    });
+    return out;
+  }
+  function inkRow(x) {
+    function name(id) { return h('button', { type: 'button', class: 'ink-n m-' + byId[id].map, onclick: function (e) { openerEl = e.currentTarget; go('n-' + id); } }, h('i', { 'aria-hidden': 'true', text: MAP_GLYPH[byId[id].map] }), shortName(byId[id])); }
+    return h('div', { class: 'ink-row' }, h('div', { class: 'ink-top' }, name(x.a), h('span', { class: 'ink-rel' + (x.l.inferred ? ' inferred' : ''), text: x.l.rel }), name(x.b)), h('p', { text: x.l.why }));
+  }
+  var STEP_OF = {}, STEP_PAIR = {};
+  D.quest.steps.forEach(function (st, i) {
+    STEP_OF[st.node] = i;
+    if (i) STEP_PAIR[[D.quest.steps[i - 1].node, st.node].sort().join('|')] = i - 1;
+  });
+  /* 主线第 i 站：为什么走到下一站，以及这一站在三张图里各牵着谁 */
+  function stationCard(i) {
+    var st = D.quest.steps[i], n = byId[st.node];
+    var near = {};
+    D.nodes.forEach(function (m) { (m.links || []).forEach(function (l) {
+      if (m.id === n.id) near[l.to] = near[l.to] || l;
+      if (l.to === n.id) near[m.id] = l;
+    }); });
+    var ROLE = { domain: '要用到的知识', eco: '谁在提供', cog: '怎样判断' };
+    return h('section', { class: 'station m-' + n.map, },
+      h('div', { class: 'st-main' },
+        h('span', { class: 'q-seal', text: CN_NUM[i] }),
+        h('div', null, h('small', { text: MAP_GLYPH[n.map] + ' · ' + st.say }), h('h3', { text: n.title }), h('p', { text: n.oneLine }),
+          h('button', { type: 'button', class: 'btn', text: '读这张卡片', onclick: function (e) { openerEl = e.currentTarget; go('n-' + n.id); } }))),
+      h('div', { class: 'st-ink' }, MAP_KEYS.map(function (k) {
+        var ids = Object.keys(near).filter(function (id) { return byId[id].map === k; });
+        return h('div', { class: 'm-' + k }, h('h4', null, h('i', { class: 'brush', text: MAP_GLYPH[k] }), ROLE[k]),
+          ids.length ? h('ul', null, ids.map(function (id) { return h('li', null, h('a', { href: '#n-' + id, text: shortName(byId[id]) }), h('span', { text: near[id].why })); })) : h('p', { class: 'muted', text: '这一站没有牵到这张图' }));
+      })));
+  }
+
+  function legCard(i) {
+    if (i == null) return [h('h4', { text: '还没出发' }), h('p', { text: '点任意一站，舆图上会亮起它和它牵着的墨线。' })];
+    var nx = D.quest.steps[i + 1];
+    return nx ? [h('h4', { text: '为什么接着走下一站' }), inkRow(linksBetween(D.quest.steps[i].node, nx.node)[0])]
+      : [h('h4', { text: '走到头了' }), h('p', null, '现有的公开数据还回答不了杭州话的问题。接下来可以', h('a', { href: '#listen', text: '自己说一句试试' }), '，或者看看', h('a', { href: '#unknowns', text: '还有哪些没弄清' }), '。')];
+  }
+
+  function renderAtlasPage(step) {
+    var fig = renderAtlas(false), cur = step == null ? null : step, ink = '';
+    var box = h('div', { class: 'station-box' }), why = h('div', { class: 'leg', 'aria-live': 'polite' });
+    var stops = h('ol', { class: 'stops', 'aria-label': '主线八站' }, D.quest.steps.map(function (st, i) {
+      return h('li', null, h('button', { type: 'button', class: 'm-' + byId[st.node].map, onclick: function () { walk(cur === i ? null : i); } }, h('b', { text: CN_NUM[i] }), h('span', { text: st.say })));
+    }));
+    var prev = h('button', { type: 'button', class: 'btn', text: '← 上一站', onclick: function () { walk(cur - 1); } });
+    var next = h('button', { type: 'button', class: 'btn btn-seal', onclick: function () { walk(cur == null ? 0 : cur + 1); } });
+    var inks = h('div', { class: 'seg small', role: 'group', 'aria-label': '看哪些墨线' }, [['', '全部墨线'], ['quest', '主线上的'], ['cross', '连着两张图的']].map(function (k) {
+      return h('button', { type: 'button', 'aria-pressed': String(k[0] === ''), text: k[1], onclick: function (e) {
+        ink = k[0]; fig.setInk(ink); inks.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+      } });
+    }));
+    function slide() { if (cur != null && stops.scrollWidth > stops.clientWidth) stops.scrollTo({ left: stops.children[cur].offsetLeft - stops.clientWidth / 2 + 42, behavior: REDUCE_MOTION ? 'auto' : 'smooth' }); }
+    function walk(i, first) {
+      cur = i; fig.setStep(i);
+      stops.querySelectorAll('button').forEach(function (b, j) { if (j === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', i != null && j < i); });
+      clear(box); if (i != null) box.appendChild(stationCard(i));
+      clear(why); legCard(i).forEach(function (x) { why.appendChild(x); });
+      slide();
+      prev.disabled = !i; next.textContent = i == null ? '从第一站走起 →' : '下一站 →'; next.disabled = i === D.quest.steps.length - 1;
+      if (!first) history.replaceState(null, '', i == null ? '#atlas' : '#atlas-' + (i + 1));
+    }
+    walk(cur, true);
+    if (step != null) setTimeout(function () { slide(); fig.setStep(cur); var el = document.querySelector('.lines'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 84); }, 0);
     return h('div', { class: 'wrap' },
-      pageHead('舆图', '三张地图 · 合为一幅', '凡 ' + (D.nodes.length - FLOWS.length) + ' 处地点、' + FLOWS.length + ' 条关系线，' + D.nodes.reduce(function (s, n) { return s + (n.links || []).length; }, 0) + ' 条关联',
-        '领域是群山：知识有高低、有山路可循。生态是江湖：数据、模型与资金像水一样流动。认知是亭：站在这里看清前两者，作出判断。三者画在同一幅图上，墨线连起它们之间真实可解释的关系。'),
-      renderAtlas(false));
+      pageHead('舆图', '三张地图 · 合为一幅', (D.nodes.length - FLOWS.length) + ' 处地点，' + FLOWS.length + ' 条碰撞线',
+        '山是知识，水是推动这件事的人和机构，亭是我们的判断。三张图靠两种线连在一起。'),
+      h('section', { class: 'sheet lines' },
+        h('dl', null,
+          h('div', { class: 'l-route' }, h('dt', null, h('i', { 'aria-hidden': 'true' }), '朱线：先后'), h('dd', { text: '听懂一段杭州话，要依次想清楚八件事。这是阅读的顺序。' })),
+          h('div', { class: 'l-ink' }, h('dt', null, h('i', { 'aria-hidden': 'true' }), '墨线：理由'), h('dd', { text: '一张卡片为什么和另一张有关。每条墨线上都写着一句话。' })),
+          h('div', { class: 'l-both' }, h('dt', { text: '两种线怎样配合' }), h('dd', { text: '朱线每走一步，底下都有一条墨线说明为什么接着走这一步。站点旁边的其他墨线，连到这一步用到的知识、提供它的人和我们的判断。' }))),
+        stops, why, h('div', { class: 'row walk' }, prev, next, h('span', { class: 'grow' }), inks)),
+      fig, box);
   }
 
   function pageHead(classical, modern, eyebrow, lede) {
@@ -1055,7 +1210,6 @@
   function renderHome() {
     var counts = {};
     MAP_KEYS.forEach(function (k) { counts[k] = D.nodes.filter(function (n) { return n.map === k; }).length; });
-    var unknownTotal = collectUnknowns().length;
     var pendingFb = fb.items.filter(function (x) { return x.status === '待处理'; }).length;
     var canvas = h('canvas', { class: 'wave', 'aria-hidden': 'true' });
     setTimeout(function () { voiceprint(canvas); }, 0);
@@ -1068,6 +1222,7 @@
     // 标题下方的三道“门”：山、水、亭，直通三张地图
     var gates = h('nav', { class: 'gates', 'aria-label': '进入三张地图' }, MAP_KEYS.map(function (k) {
       return h('a', { class: 'gate gate-' + k, href: '#' + k, dataset: { g: MAP_GLYPH[k] } },
+        h('img', { class: 'gate-img', src: IMG[k].src, alt: '' }),
         h('span', { class: 'gate-glyph', text: MAP_GLYPH[k] }),
         h('span', { class: 'gate-text' }, h('b', { text: D.maps[k].name }), h('small', { text: MAP_POETIC[k] })),
         h('span', { class: 'gate-q', text: D.maps[k].help }),
@@ -1080,27 +1235,31 @@
       h('div', { class: 'hero-body' },
         h('span', { class: 'eyebrow', text: '三张活地图 · ' + D.meta.topic }),
         h('p', { class: 'hero-lede' }, '一般认为，南宋迁都临安（今杭州）后，北方移民的语音与本地吴语交融，塑造了今天的杭州话', h('a', { class: 'seal-sm s-checked', href: '#n-d-task-hz', title: '已查来源：维基百科“杭州话”条目、徐越（2005）。第一轮核实已完成，待组员复核。', text: '有据' }), '。八百多年后，我们想知道：一台机器能不能听懂它？'),
-        h('p', { class: 'lede', text: '一段方言录音变成文字，要经过哪些环节？数据、模型，还是“这句话该怎么写”，哪一个才是真正的瓶颈？本站把领域、生态、认知三张地图画在同一幅江南舆图上，从一个具体任务出发，看清知识、参与者和我们的判断。' }),
+        h('p', { class: 'lede', text: '本站从一个具体任务出发：把一段杭州话录音变成文字。要用到哪些知识，谁在做这件事，我们怎样判断，分别画成山、水、亭三张地图。' }),
         h('div', { class: 'ink-wave' }, canvas, h('span', { class: 'wave-cap', text: '声纹如远山' })),
         h('div', { class: 'hero-actions' },
           h('button', { type: 'button', class: 'btn btn-seal btn-lg', onclick: function () { go('n-' + first); } }, '沿主线游览', h('span', { class: 'arr', text: '→' })),
-          h('a', { class: 'btn btn-lg', href: '#atlas', text: '展开舆图' }),
-          h('a', { class: 'btn btn-lg btn-text', href: '#ask', text: '问津（问地图）' })),
+          h('a', { class: 'btn btn-lg', href: '#listen', text: '说一句杭州话试试' }),
+          h('a', { class: 'btn btn-lg btn-text', href: '#compare', text: '看模型对照' })),
         h('div', { class: 'gates-wrap' }, h('span', { class: 'gates-title' }, h('span', { class: 'brush', text: '三图' }), '从这里进入三张地图'), gates)));
 
-    var stele = h('a', { class: 'stele', href: '#n-d-finetune' },
+    var stele = h('a', { class: 'stele', href: '#compare' },
       h('span', { class: 'stele-title', text: '一组数字' }),
       h('div', { class: 'stele-nums' },
         h('div', null, h('b', { text: '78.24' }), h('small', { text: '原版 Whisper-medium' })),
         h('span', { class: 'stele-arrow', text: '→' }),
         h('div', null, h('b', { text: '14.33' }), h('small', { text: '加吴语数据微调后' }))),
-      h('p', { text: '同一模型、同一吴语测试集上的字错误率（%）。模型没变，变的是数据。可测试集里只有上海话和苏州话，杭州话呢？' }),
-      h('span', { class: 'stele-link', text: '看依据与图表 →' }));
+      h('div', { class: 'stele-nums' },
+        h('div', null, h('b', { text: '98.8' }), h('small', { text: '原版，听湖州话新闻' })),
+        h('span', { class: 'stele-arrow', text: '→' }),
+        h('div', null, h('b', { text: '22.6' }), h('small', { text: '学过吴语和湖州话以后' }))),
+      h('p', { text: '两组都是字错误率（%），越低越好。模型没有换，加了方言数据就好很多。测的是上海话、苏州话和湖州话，还没有杭州话。' }),
+      h('span', { class: 'stele-link', text: '看对照面板 →' }));
 
     var q = h('section', { class: 'quest', 'aria-labelledby': 'questTitle' },
       h('div', { class: 'section-head' },
         h('h2', { id: 'questTitle' }, h('span', { class: 'brush', text: '驿程' }), h('small', { text: D.quest.title })),
-        h('span', { class: 'muted', text: '八站，穿过山、水、亭三张地图' })),
+        h('a', { class: 'btn', href: '#atlas-1', text: '在舆图上走一遍 →' })),
       h('ol', null, D.quest.steps.map(function (st, i) {
         var n = byId[st.node];
         return h('li', { class: n.map },
@@ -1109,17 +1268,6 @@
             h('span', { class: 'q-say', text: MAP_GLYPH[n.map] + ' · ' + st.say }),
             h('span', { class: 'q-title', text: n.title })));
       })));
-
-    var windows = h('section', { class: 'windows' }, MAP_KEYS.map(function (k) {
-      var m = D.maps[k];
-      return h('a', { class: 'window w-' + k, href: '#' + k },
-        h('div', { class: 'frame' }, h('img', { src: IMG[k].src, alt: IMG[k].cap, loading: 'lazy' })),
-        h('div', { class: 'window-text' },
-          h('span', { class: 'w-glyph', text: MAP_GLYPH[k] }),
-          h('h3', null, m.name, h('small', { text: MAP_POETIC[k] + ' · ' + counts[k] + ' 张卡片' })),
-          h('p', { text: m.question }),
-          h('span', { class: 'w-cap', text: IMG[k].cap })));
-    }));
 
     var fanli = h('section', { class: 'fanli' },
       h('h2', null, h('span', { class: 'brush', text: '凡例' }), h('small', { text: '阅读说明' })),
@@ -1134,8 +1282,8 @@
 
     var meta = h('section', { class: 'ledger' },
       h('a', { href: '#updates' }, h('span', { class: 'brush', text: '修志' }), h('b', { class: 'mono', text: D.meta.version }), h('small', { text: '更新记录' })),
-      h('a', { href: '#unknowns' }, h('span', { class: 'brush', text: '存疑' }), h('b', { text: unknownTotal + ' 项' }), h('small', { text: '未知清单' })),
-      h('a', { href: '#feedback' }, h('span', { class: 'brush', text: '题跋' }), h('b', { text: fb.state === 'ready' ? pendingFb + ' 则待复' : (fb.state === 'loading' ? '…' : '暂不可用') }), h('small', { text: '反馈与建议' })),
+      h('a', { href: '#unknowns' }, h('span', { class: 'brush', text: '存疑' }), h('b', { text: '要紧 ' + D.keyQs.filter(function (k) { return k.status !== 'done'; }).length + ' 项' }), h('small', { text: '还没弄清的' })),
+      h('a', { href: '#feedback' }, h('span', { class: 'brush', text: '题跋' }), h('b', { text: fb.state === 'ready' ? (fb.items.length ? fb.items.length + ' 则' + (pendingFb ? ' · ' + pendingFb + ' 待复' : '') : '0 则') : (fb.state === 'loading' ? '…' : '暂不可用') }), h('small', { text: '反馈与建议' })),
       h('a', { href: '#glossary' }, h('span', { class: 'brush', text: '释名' }), h('b', { text: (D.glossary || []).length + ' 词' }), h('small', { text: '术语词典' })),
       h('a', { href: '#review' }, h('span', { class: 'brush', text: '观画' }), h('b', { text: '三问' }), h('small', { text: '互评导览' })));
 
@@ -1145,7 +1293,7 @@
         h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: '舆图' }), h('small', { text: '三张地图合为一幅' })), h('a', { class: 'btn', href: '#atlas', text: '展开全幅 →' })),
         renderAtlas(true)),
       h('div', { class: 'duo' }, stele, fanli),
-      q, windows, meta);
+      q, meta);
   }
 
   /* ---------- 地图页：列表 / 翻卡两种读法 ---------- */
@@ -1517,6 +1665,8 @@
       h('div', { class: 'd-tags' }, statusChips(n)),
       n.draft && !n.plain ? h('p', { class: 'notice warn', text: '初稿：由 AI 协助起草，依据见“来源”，组员尚未复核。' }) : null));
 
+    if (STEP_OF[n.id] != null) panelBody.appendChild(stepBar(n));
+
     // 我们的理解：组员自己的话，紧接标题
     if (n.understanding && n.understanding.length) {
       panelBody.appendChild(h('section', { class: 'd-sec d-understanding' }, h('h3', { text: '我们的理解' }), n.understanding.map(function (t) { return h('p', { text: t }); })));
@@ -1549,6 +1699,8 @@
         return h('div', null, h('b', { text: r.name }), h('p', { text: r.q }), h('a', { href: '#n-' + r.start, text: '从这里开始：' + byId[r.start].title }));
       }))));
     }
+    if (n.widget === 'audio-lab') panelBody.appendChild(audioLab());
+    if (n.widget === 'fbank-lab') panelBody.appendChild(fbankLab());
     if (n.widget === 'cer-lab') panelBody.appendChild(cerLab());
     if (n.widget === 'wu-chart') panelBody.appendChild(wuChart());
     if (n.widget === 'course-table') panelBody.appendChild(courseTable(n));
@@ -1580,7 +1732,7 @@
       panelBody.appendChild(sec('可以确定的事实', h('ul', { class: 'facts' }, n.facts.map(function (f) {
         var srcs = [f.src, f.src2].filter(function (k) { return k && D.sources[k]; }).map(function (k) { return D.sources[k]; });
         return h('li', null, f.t, ' ', f.verify === 'pending' ? h('span', { class: 'chip v-pending', text: '待核实' }) : null,
-          f.check && !n.plain ? h('span', { class: 'chip v-round1', title: f.check, text: '第一轮核实已完成 · 待组员复核' }) : null,
+          f.check && !n.plain ? h('span', { class: 'chip v-round1', title: f.check, text: /^(已复核|联网核实)/.test(f.check) ? f.check : '第一轮核实已完成 · 待组员复核' }) : null,
           srcs.length ? h('span', { class: 'src' }, '（来源：', srcs.map(function (x, i) {
             return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
           }), '）') : null);
@@ -1593,6 +1745,10 @@
         srcs.length ? h('span', { class: 'src' }, '（来源：', srcs.map(function (x, i) {
           return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
         }), '）') : null);
+    }))));
+    var kqs = D.keyQs.filter(function (k) { return k.nodes.indexOf(n.id) >= 0; });
+    if (kqs.length) panelBody.appendChild(sec('要紧的问题查到哪了', h('ul', { class: 'kq-mini' }, kqs.map(function (k) {
+      return h('li', null, h('a', { href: '#' + k.id }, h('span', { class: 'chip ks-' + k.status, text: KSTAT[k.status] }), ' ', k.q));
     }))));
     if (n.unknowns && n.unknowns.length) panelBody.appendChild(sec('我们还不知道', h('ul', null, n.unknowns.map(function (v) { return h('li', { text: v }); }))));
     if (n.learn && n.learn.length) panelBody.appendChild(sec('以后去哪里学', h('ul', null, n.learn.map(function (v) { return h('li', { text: v }); }))));
@@ -1637,37 +1793,372 @@
     ]));
   }
 
+  function stepBar(n) {
+    var i = STEP_OF[n.id], S = D.quest.steps;
+    function to(j, label) {
+      if (!S[j]) return h('span');
+      return h('button', { type: 'button', class: j > i ? 'nx' : 'pv', onclick: function () { go('n-' + S[j].node); } }, h('small', { text: label }), h('b', { text: S[j].say }));
+    }
+    var why = S[i + 1] ? linksBetween(n.id, S[i + 1].node)[0] : null;
+    return h('nav', { class: 'step-bar', 'aria-label': '主线' },
+      h('a', { class: 'sb-top', href: '#atlas-' + (i + 1) }, h('span', { class: 'q-seal', text: CN_NUM[i] }), h('span', { text: '主线第 ' + (i + 1) + ' 站，共 ' + S.length + ' 站' })),
+      why ? h('p', { text: '接着走的理由：' + why.l.why + '。' }) : null,
+      h('div', null, to(i - 1, '← 上一站'), to(i + 1, '下一站 →')));
+  }
   function gateChip() {
     return h('a', { href: '#n-' + GATE_CARD, class: 'gate-chip', title: byId[GATE_CARD].title, text: '关 · 需取得同意' });
   }
   function shortLabel(s) { return s.length > 48 ? s.slice(0, 46) + '…' : s; }
 
   /* ---------- 小部件 ---------- */
+  function renderAlignInto(out, al, refText, hypText) {
+    var r = C.cer(refText, hypText);
+    clear(out); clear(al);
+    out.appendChild(h('span', { class: 'cer-big', text: (r.cer * 100).toFixed(2) + '%' }));
+    out.appendChild(h('span', { text: '参考字数 N=' + r.n + ' · 替换 S=' + r.S + ' · 删除 D=' + r.D + ' · 插入 I=' + r.I }));
+    r.ops.forEach(function (o) {
+      var lab = { C: '', S: '替', D: '删', I: '插' }[o.op];
+      al.appendChild(h('span', { class: o.op, title: o.op === 'S' ? '把“' + o.hyp + '”替换成“' + o.ref + '”' : '' },
+        o.op === 'D' ? o.ref : o.hyp, h('small', { text: lab || '·' })));
+    });
+    return r;
+  }
+
   function cerLab() {
-    var ref = h('textarea', { id: 'cerRef', rows: '2' }); ref.value = '今天天气蛮好的，我们去西湖走走';
-    var hyp = h('textarea', { id: 'cerHyp', rows: '2' }); hyp.value = '今天天气慢好，我们去西湖走走吧';
+    var samples = (D.asrEval && D.asrEval.samples) || [];
+    var initRef = '我家里有两个大人和一个小孩儿', initHyp = '我家里有这样的证人我一个需要小孩';
+    if (pendingCer) { initRef = pendingCer.ref; initHyp = pendingCer.hyp; pendingCer = null; }
+    var ref = h('textarea', { id: 'cerRef', rows: '2' }); ref.value = initRef;
+    var hyp = h('textarea', { id: 'cerHyp', rows: '2' }); hyp.value = initHyp;
     var out = h('div', { class: 'cer-out', 'aria-live': 'polite' });
     var al = h('div', { class: 'align', 'aria-label': '逐字对齐' });
-    function run() {
-      var r = C.cer(ref.value, hyp.value);
-      clear(out); clear(al);
-      out.appendChild(h('span', { class: 'cer-big', text: (r.cer * 100).toFixed(2) + '%' }));
-      out.appendChild(h('span', { text: '参考字数 N=' + r.n + ' · 替换 S=' + r.S + ' · 删除 D=' + r.D + ' · 插入 I=' + r.I }));
-      r.ops.forEach(function (o) {
-        var lab = { C: '', S: '替', D: '删', I: '插' }[o.op];
-        al.appendChild(h('span', { class: o.op, title: o.op === 'S' ? '把“' + o.hyp + '”替换成“' + o.ref + '”' : '' },
-          o.op === 'D' ? o.ref : o.hyp, h('small', { text: lab || '·' })));
-      });
-    }
+    function run() { renderAlignInto(out, al, ref.value, hyp.value); }
     ref.addEventListener('input', run); hyp.addEventListener('input', run);
+    var presets = [
+      ['杭州话（57.14%）', '我家里有两个大人和一个小孩儿', '我家里有这样的证人我一个需要小孩'],
+      ['播客，按吴语写法（45.45%）', '哦对的对的侬讲了对的哎哟这小米侬还是侬脑子好', '哦对了对了弄干了对了哎哟小米弄弄脑子好'],
+      ['播客，按普通话意思（52.17%）', '哦对的对的你讲的是对的哎哟这小米你还是你脑子好', '哦对了对了弄干了对了哎哟小米弄弄脑子好'],
+      ['苏州话，超过 100%（109.09%）', '维基百科自由的百科全书', '北七八颗只有一个八颗解释'],
+      ['访谈，有杂音（60.53%）', '呃对伐现在实际上是新上海人越来越多了外加未来我觉着这群新上海人会得取代脱阿拉', '也就是这样子新上海人越来越多了那他未来无国的他最新上海人我都吃虐他了']
+    ];
+    var presetBar = samples.length ? h('div', { class: 'lab-presets', role: 'group', 'aria-label': '一键载入真实方言实测样例' },
+      h('span', { class: 'muted', text: '载入实测样例：' }),
+      presets.map(function (p) {
+        return h('button', { type: 'button', class: 'preset-btn', text: p[0], onclick: function () { ref.value = p[1]; hyp.value = p[2]; run(); } });
+      })) : null;
     run();
     return h('div', { class: 'widget' },
-      h('span', { class: 'widget-title', text: '动手算一算：字错误率计算器' }),
-      h('p', { class: 'muted', text: '示例句子是普通话演示，不是真实的识别结果。比较前会去掉空格和标点。' }),
+      h('span', { class: 'widget-title', text: '动手算一算：字错误率（CER）计算器' }),
+      h('p', { class: 'muted', text: '默认是杭州话那段录音和 Whisper-small 写的字。可以换成下面的例子，也可以自己改字。比较前会去掉空格和标点。' }),
+      presetBar,
       h('div', { class: 'cer-in' },
-        h('label', { for: 'cerRef' }, '参考答案（人工转写）', ref),
-        h('label', { for: 'cerHyp' }, '识别结果（模型输出）', hyp)),
+        h('label', { for: 'cerRef' }, '参考答案', ref),
+        h('label', { for: 'cerHyp' }, '识别结果', hyp)),
       out, al);
+  }
+
+  function audioLab() {
+    var E = D.asrEval;
+    if (!E || !E.samples || !E.samples.length) return null;
+    var idx = 0, modelKey = 'small', refMode = 'wu';
+    var tabs = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': '选择方言语音样本' });
+    var audio = h('audio', { controls: true, preload: 'metadata', class: 'lab-audio' });
+    var metaLine = h('div', { class: 'lab-meta' });
+    var ctrlRow = h('div', { class: 'lab-switches' });
+    var phonetic = h('p', { class: 'lab-note' });
+    var compareBox = h('div', { class: 'lab-compare' });
+    var cerOut = h('div', { class: 'cer-out', 'aria-live': 'polite' });
+    var alignBox = h('div', { class: 'align', 'aria-label': '实测逐字对齐' });
+    var analysis = h('p', { class: 'lab-analysis' });
+    var actions = h('div', { class: 'lab-actions' });
+
+    function draw() {
+      var s = E.samples[idx];
+      var hasDualRef = s.refWu !== s.refZh;
+      if (!hasDualRef && refMode === 'zh') refMode = 'wu';
+      clear(tabs);
+      E.samples.forEach(function (it, i) {
+        tabs.appendChild(h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(i === idx),
+          class: 'lab-tab' + (i === idx ? ' active' : ''),
+          text: (i + 1) + '. ' + it.title,
+          onclick: function () { idx = i; modelKey = 'small'; refMode = 'wu'; audio.src = E.samples[idx].src; draw(); }
+        }));
+      });
+      if (!audio.getAttribute('src')) audio.src = s.src;
+
+      clear(metaLine);
+      var srcObj = s.sourceKey && D.sources[s.sourceKey];
+      metaLine.appendChild(h('span', { class: 'chip map-domain', text: s.dialect }));
+      metaLine.appendChild(h('span', { class: 'chip v-checked', text: s.license }));
+      metaLine.appendChild(h('span', { class: 'chip', text: s.duration + ' 秒 · ' + s.snrNote }));
+      if (srcObj && srcObj.url) {
+        metaLine.appendChild(h('a', { href: srcObj.url, target: '_blank', rel: 'noopener noreferrer', class: 'lab-src-link', text: '查看原始出处 ↗' }));
+      }
+
+      clear(ctrlRow);
+      var mGroup = h('div', { class: 'lab-pill-group', role: 'group', 'aria-label': '选择本地推理模型' },
+        [['small', 'Whisper-small (244M)'], ['base', 'Whisper-base (74M)'], ['prompt', 'small + 中文提示词']].map(function (m) {
+          return h('button', {
+            type: 'button', 'aria-pressed': String(modelKey === m[0]), text: m[1],
+            onclick: function () { modelKey = m[0]; updateScore(); ctrlRow.querySelectorAll('.lab-pill-group')[0].querySelectorAll('button').forEach(function (b, bi) { b.setAttribute('aria-pressed', String(['small', 'base', 'prompt'][bi] === modelKey)); }); }
+          });
+        }));
+      ctrlRow.appendChild(mGroup);
+      if (hasDualRef) {
+        var rGroup = h('div', { class: 'lab-pill-group', role: 'group', 'aria-label': '选择评分参考规范' },
+          [['wu', '按方言写法评'], ['zh', '按普通话意思评']].map(function (rm) {
+            return h('button', {
+              type: 'button', 'aria-pressed': String(refMode === rm[0]), text: rm[1],
+              onclick: function () { refMode = rm[0]; updateScore(); rGroup.querySelectorAll('button').forEach(function (b, bi) { b.setAttribute('aria-pressed', String(['wu', 'zh'][bi] === refMode)); }); }
+            });
+          }));
+        ctrlRow.appendChild(rGroup);
+      }
+
+      phonetic.textContent = '听的时候留意：' + s.phoneticNote;
+      analysis.textContent = '错在哪里：' + s.analysis;
+      updateScore();
+    }
+
+    function updateScore() {
+      var s = E.samples[idx];
+      var refText = refMode === 'zh' ? s.refZh : s.refWu;
+      var hypText = modelKey === 'base' ? s.baseOut : (modelKey === 'prompt' ? (s.smallPromptOut || s.smallOut) : s.smallOut);
+      var langBadge = modelKey === 'base' ? s.baseLang : (modelKey === 'prompt' ? '强制 zh + 中文提示词' : s.smallLang + ' · 耗时 ' + s.smallLatency + 's');
+      clear(compareBox);
+      compareBox.appendChild(h('div', { class: 'lab-line' }, h('span', { class: 'lab-k', text: refMode === 'zh' ? '参考答案（普通话）' : '参考答案（方言写法）' }), h('b', { text: refText })));
+      compareBox.appendChild(h('div', { class: 'lab-line hyp' }, h('span', { class: 'lab-k', text: '模型写的（' + langBadge + '）' }), h('span', { text: hypText })));
+      renderAlignInto(cerOut, alignBox, refText, hypText);
+      clear(actions);
+      actions.appendChild(h('a', { class: 'btn btn-seal', href: '#compare', text: '看六个模型并排 →' }));
+      actions.appendChild(h('a', { class: 'btn', href: '#listen', text: '自己说一句 →' }));
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '拿去计算器改字 →', onclick: function () { pendingCer = { ref: refText, hyp: hypText }; go('n-d-cer'); } }));
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '看频谱 →', onclick: function () { go('n-d-features'); } }));
+      actions.appendChild(h('button', { type: 'button', class: 'btn', text: '看我们改变了什么想法 →', onclick: function () { go('n-c-revision'); } }));
+    }
+
+    draw();
+    return h('div', { class: 'widget audio-lab' },
+      h('span', { class: 'widget-title', text: '听录音，看 Whisper 写了什么' }),
+      h('p', { class: 'muted', text: E.runner + '。' + E.note }),
+      tabs, metaLine, audio, ctrlRow, compareBox, cerOut, alignBox, phonetic, analysis, actions);
+  }
+
+  /* 声学特征观察台：纯 JS 解析 16 kHz 16-bit WAV，实时计算 25ms(400点)/10ms(160点) 短时傅里叶变换与 40 维对数梅尔频谱 */
+  function fftRadix2(re, im) {
+    var n = re.length, i, j = 0, k, half, step, ang, wr, wi, uRe, uIm, tRe, tIm;
+    for (i = 1; i < n; i++) {
+      var bit = n >> 1;
+      while (j & bit) { j ^= bit; bit >>= 1; }
+      j ^= bit;
+      if (i < j) { var tr = re[i]; re[i] = re[j]; re[j] = tr; var ti = im[i]; im[i] = im[j]; im[j] = ti; }
+    }
+    for (step = 2; step <= n; step <<= 1) {
+      half = step >> 1;
+      ang = -2 * Math.PI / step;
+      var wStepR = Math.cos(ang), wStepI = Math.sin(ang);
+      for (i = 0; i < n; i += step) {
+        wr = 1; wi = 0;
+        for (k = 0; k < half; k++) {
+          uRe = re[i + k]; uIm = im[i + k];
+          tRe = wr * re[i + k + half] - wi * im[i + k + half];
+          tIm = wr * im[i + k + half] + wi * re[i + k + half];
+          re[i + k] = uRe + tRe; im[i + k] = uIm + tIm;
+          re[i + k + half] = uRe - tRe; im[i + k + half] = uIm - tIm;
+          var nwr = wr * wStepR - wi * wStepI;
+          wi = wr * wStepI + wi * wStepR; wr = nwr;
+        }
+      }
+    }
+  }
+
+  var melCache = {};
+  function computeWavFbank(buf) {
+    var dv = new DataView(buf);
+    var pos = 12, dataOff = 44, dataLen = buf.byteLength - 44, sr = 16000;
+    while (pos + 8 <= buf.byteLength) {
+      var cid = String.fromCharCode(dv.getUint8(pos), dv.getUint8(pos + 1), dv.getUint8(pos + 2), dv.getUint8(pos + 3));
+      var csz = dv.getUint32(pos + 4, true);
+      if (cid === 'fmt ') sr = dv.getUint32(pos + 12, true) || 16000;
+      if (cid === 'data') { dataOff = pos + 8; dataLen = Math.min(csz, buf.byteLength - dataOff); break; }
+      pos += 8 + csz + (csz % 2);
+    }
+    var nSamples = Math.floor(dataLen / 2);
+    var pcm = new Float32Array(nSamples);
+    for (var i = 0; i < nSamples; i++) pcm[i] = dv.getInt16(dataOff + i * 2, true) / 32768;
+
+    var winLen = Math.round(sr * 0.025), hopLen = Math.round(sr * 0.010), nFft = 512, nBins = 257, nMels = 40;
+    var hann = new Float32Array(winLen);
+    for (i = 0; i < winLen; i++) hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (winLen - 1));
+    function hzToMel(f) { return 2595 * Math.log10(1 + f / 700); }
+    function melToHz(m) { return 700 * (Math.pow(10, m / 2595) - 1); }
+    var m0 = hzToMel(40), m1 = hzToMel(sr / 2);
+    var melPts = new Float32Array(nMels + 2);
+    for (i = 0; i < nMels + 2; i++) melPts[i] = Math.floor((nFft + 1) * melToHz(m0 + (m1 - m0) * i / (nMels + 1)) / sr);
+    var nFrames = Math.max(1, Math.floor((nSamples - winLen) / hopLen) + 1);
+    var frames = new Array(nFrames), gMin = 1e9, gMax = -1e9;
+    var re = new Float64Array(nFft), im = new Float64Array(nFft), pow = new Float64Array(nBins);
+    for (var fi = 0; fi < nFrames; fi++) {
+      var st = fi * hopLen;
+      re.fill(0); im.fill(0);
+      for (i = 0; i < winLen && st + i < nSamples; i++) {
+        var s0 = pcm[st + i] - 0.97 * (st + i > 0 ? pcm[st + i - 1] : 0);
+        re[i] = s0 * hann[i];
+      }
+      fftRadix2(re, im);
+      for (i = 0; i < nBins; i++) pow[i] = (re[i] * re[i] + im[i] * im[i]) / nFft;
+      var mel = new Float32Array(nMels);
+      for (var m = 0; m < nMels; m++) {
+        var a = melPts[m], b = melPts[m + 1], c = melPts[m + 2], sum = 0;
+        for (var k = a; k < b && k < nBins; k++) sum += pow[k] * (k - a) / Math.max(1, b - a);
+        for (k = b; k < c && k < nBins; k++) sum += pow[k] * (c - k) / Math.max(1, c - b);
+        var v = Math.log10(Math.max(1e-10, sum));
+        mel[m] = v;
+        if (v < gMin) gMin = v;
+        if (v > gMax) gMax = v;
+      }
+      frames[fi] = mel;
+    }
+    return { pcm: pcm, sr: sr, winLen: winLen, hopLen: hopLen, nMels: nMels, frames: frames, min: Math.max(gMax - 5.2, gMin), max: gMax };
+  }
+
+  function fbankLab() {
+    var E = D.asrEval;
+    if (!E || !E.samples || !E.samples.length) return null;
+    var idx = 0, selRatio = 0.32, parsed = null;
+    var selBar = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': '选择观察音频' });
+    var audio = h('audio', { controls: true, preload: 'metadata', class: 'lab-audio' });
+    var waveCv = h('canvas', { class: 'fbank-cv wave-cv', role: 'img', 'aria-label': '16 kHz 时域声波与 25 毫秒分析帧游标' });
+    var specCv = h('canvas', { class: 'fbank-cv spec-cv', role: 'img', 'aria-label': '对数梅尔滤波器组频谱热力图（Log-Mel Fbank）' });
+    var info = h('p', { class: 'lab-meta-line muted', 'aria-live': 'polite', text: '正在读取 16 kHz 采样数据并计算短时频谱…' });
+
+    function heatColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      if (t < 0.35) { var k1 = t / 0.35; return [Math.round(28 + 20 * k1), Math.round(24 + 56 * k1), Math.round(20 + 62 * k1)]; }
+      if (t < 0.72) { var k2 = (t - 0.35) / 0.37; return [Math.round(48 + 132 * k2), Math.round(80 + 30 * k2), Math.round(82 - 36 * k2)]; }
+      var k3 = (t - 0.72) / 0.28;
+      return [Math.round(180 + 65 * k3), Math.round(110 + 115 * k3), Math.round(46 + 150 * k3)];
+    }
+
+    function paint() {
+      if (!parsed || !waveCv.isConnected) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = waveCv.clientWidth || 640, wh = 96, sh = 156;
+      waveCv.width = Math.round(w * dpr); waveCv.height = Math.round(wh * dpr);
+      specCv.width = Math.round(w * dpr); specCv.height = Math.round(sh * dpr);
+      var wctx = waveCv.getContext('2d'), sctx = specCv.getContext('2d');
+      wctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var cs = getComputedStyle(document.documentElement);
+      var ink = cs.getPropertyValue('--domain').trim() || '#2f5f52';
+      var seal = cs.getPropertyValue('--seal').trim() || '#b0352a';
+      var paper = cs.getPropertyValue('--leaf').trim() || '#f8f2e5';
+
+      // 1. Waveform + 25ms window highlight
+      wctx.fillStyle = paper; wctx.fillRect(0, 0, w, wh);
+      wctx.strokeStyle = 'rgba(120,100,80,0.25)'; wctx.beginPath(); wctx.moveTo(0, wh / 2); wctx.lineTo(w, wh / 2); wctx.stroke();
+      var pcm = parsed.pcm, step = Math.max(1, Math.floor(pcm.length / w));
+      wctx.strokeStyle = ink; wctx.lineWidth = 1;
+      wctx.beginPath();
+      for (var x = 0; x < w; x++) {
+        var i0 = Math.floor(x * pcm.length / w), mn = 0, mx = 0;
+        for (var j = 0; j < step && i0 + j < pcm.length; j++) { var v = pcm[i0 + j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+        wctx.moveTo(x + 0.5, (0.5 - mx * 0.46) * wh);
+        wctx.lineTo(x + 0.5, (0.5 - mn * 0.46) * wh);
+      }
+      wctx.stroke();
+
+      var fi = Math.min(parsed.frames.length - 1, Math.max(0, Math.round(selRatio * (parsed.frames.length - 1))));
+      var tSec = (fi * parsed.hopLen) / parsed.sr;
+      var wx = (fi * parsed.hopLen / pcm.length) * w;
+      var ww = Math.max(4, (parsed.winLen / pcm.length) * w);
+      wctx.fillStyle = 'rgba(176,53,42,0.22)'; wctx.fillRect(wx, 0, ww, wh);
+      wctx.strokeStyle = seal; wctx.lineWidth = 1.5; wctx.strokeRect(wx + 0.5, 1, ww, wh - 2);
+
+      // 2. Mel-spectrogram + right-hand single-frame Mel bar profile
+      var barW = 68, mainW = Math.max(120, w - barW - 6);
+      var off = document.createElement('canvas');
+      off.width = parsed.frames.length; off.height = parsed.nMels;
+      var octx = off.getContext('2d'), img = octx.createImageData(off.width, off.height);
+      var span = (parsed.max - parsed.min) || 1;
+      for (var fx = 0; fx < parsed.frames.length; fx++) {
+        var fr = parsed.frames[fx];
+        for (var m = 0; m < parsed.nMels; m++) {
+          var c = heatColor((fr[m] - parsed.min) / span);
+          var py = parsed.nMels - 1 - m, p = (py * off.width + fx) * 4;
+          img.data[p] = c[0]; img.data[p + 1] = c[1]; img.data[p + 2] = c[2]; img.data[p + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      sctx.fillStyle = '#1c1814'; sctx.fillRect(0, 0, w, sh);
+      sctx.drawImage(off, 0, 0, mainW, sh);
+      var sx = (fi / Math.max(1, parsed.frames.length - 1)) * mainW;
+      sctx.strokeStyle = '#fff8ec'; sctx.lineWidth = 1.5;
+      sctx.beginPath(); sctx.moveTo(sx, 0); sctx.lineTo(sx, sh); sctx.stroke();
+
+      // Single-frame 40-Mel vector bar on the right
+      var curMel = parsed.frames[fi];
+      var rowH = sh / parsed.nMels;
+      for (m = 0; m < parsed.nMels; m++) {
+        var norm = Math.max(0, Math.min(1, (curMel[m] - parsed.min) / span));
+        var cc = heatColor(norm);
+        sctx.fillStyle = 'rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')';
+        sctx.fillRect(mainW + 6, sh - (m + 1) * rowH, Math.max(2, norm * (barW - 8)), Math.max(1, rowH - 0.5));
+      }
+      sctx.fillStyle = 'rgba(255,248,236,0.82)'; sctx.font = '11px sans-serif';
+      sctx.fillText('8 kHz', 6, 13); sctx.fillText('0 Hz', 6, sh - 5); sctx.fillText('单帧向量', mainW + 8, 13);
+
+      info.textContent = '采样率 ' + parsed.sr + ' Hz · 总帧数 ' + parsed.frames.length + ' 帧（窗长 ' + parsed.winLen + ' 点 = 25 ms，帧移 ' + parsed.hopLen + ' 点 = 10 ms）· 当前选中第 ' + (fi + 1) + ' 帧（' + tSec.toFixed(2) + 's，右侧为该帧提取出的 40 维梅尔能量向量）';
+    }
+
+    function pickAt(ev, cv) {
+      var rc = cv.getBoundingClientRect();
+      var mainW = cv === specCv ? Math.max(120, rc.width - 74) : rc.width;
+      selRatio = Math.max(0, Math.min(1, (ev.clientX - rc.left) / mainW));
+      paint();
+    }
+    [waveCv, specCv].forEach(function (cv) {
+      var dragging = false;
+      cv.addEventListener('pointerdown', function (e) { dragging = true; pickAt(e, cv); });
+      cv.addEventListener('pointermove', function (e) { if (dragging) pickAt(e, cv); });
+      window.addEventListener('pointerup', function () { dragging = false; });
+    });
+    audio.addEventListener('timeupdate', function () {
+      if (audio.duration > 0) { selRatio = Math.min(1, audio.currentTime / audio.duration); paint(); }
+    });
+    window.addEventListener('resize', function () { if (parsed && waveCv.isConnected) paint(); });
+
+    function loadSample(i) {
+      idx = i; parsed = null;
+      var s = E.samples[idx];
+      audio.src = s.src;
+      clear(selBar);
+      E.samples.forEach(function (it, k) {
+        selBar.appendChild(h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(k === idx),
+          class: 'lab-tab' + (k === idx ? ' active' : ''),
+          text: it.title,
+          onclick: function () { loadSample(k); }
+        }));
+      });
+      info.textContent = '正在解析 ' + s.title + ' 的 16 kHz PCM 波形与梅尔频谱…';
+      fetch(s.src).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        parsed = computeWavFbank(buf);
+        setTimeout(paint, 0);
+      }).catch(function () {
+        info.textContent = '当前环境未能直接读取音频字节流，请点击上方播放器试听。';
+      });
+    }
+
+    loadSample(0);
+    return h('div', { class: 'widget fbank-lab' },
+      h('span', { class: 'widget-title', text: '声学观察台：从 16 kHz 波形到 25 ms 分帧与对数梅尔频谱（Fbank）' }),
+      h('p', { class: 'muted', text: '点击或拖动下方波形/频谱任意位置，观察 25 毫秒分析窗（朱砂框）如何把一维气压波动切成单帧梅尔特征向量；切换“播客（42.3 dB）”与“访谈（11.3 dB）”可直观对比底噪对频谱纹理的污染。' }),
+      selBar, audio, waveCv, specCv, info);
   }
 
   function wuChart() {
@@ -1705,9 +2196,9 @@
 
   function courseTable(n) {
     return h('div', { class: 'widget' },
-      h('span', { class: 'widget-title', text: '培养要求 → 要练的能力 → 哪类课 → 对应卡片 → 学完能动手做什么' }),
+      h('span', { class: 'widget-title', text: '培养要求 → 要练的能力 → 浙江大学对应课程 → 关系 → 对应卡片 → 学完能动手做什么' }),
       h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, ['培养要求', '要练的能力', '课程（待核实）', '关系', '对应卡片', '学完可以动手做'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
+        h('thead', null, h('tr', null, ['培养要求', '要练的能力', n.verify === 'checked' ? '浙江大学对应课程' : '课程（待核实）', '关系', '对应卡片', '学完可以动手做'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
         h('tbody', null, n.courseRows.map(function (r) {
           return h('tr', null, h('td', { text: r.req }), h('td', { text: r.ability }), h('td', { text: r.course }), h('td', { text: r.kind }),
             h('td', null, h('a', { href: '#n-' + r.concept, text: byId[r.concept].title })), h('td', { text: r.practice }));
@@ -1742,7 +2233,7 @@
       if (r.loading) { out.appendChild(h('p', { class: 'muted', text: '正在检索地图并生成回答…' })); return; }
       var box = h('div', { class: 'answer' });
       if (r.error) box.appendChild(h('p', { class: 'notice bad', text: r.error }));
-      if (r.note) box.appendChild(h('p', { class: 'muted', text: r.note }));
+      if (r.note) box.appendChild(h('p', { class: r.local ? 'notice ok' : 'muted', text: r.note }));
       if (r.answer) {
         r.answer.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (para) {
           var p = h('p');
@@ -1958,14 +2449,15 @@
     D.nodes.forEach(function (n) {
       (n.unknowns || []).forEach(function (u) { out.push({ n: n, kind: '还不知道', t: u }); });
       (n.facts || []).forEach(function (f) { if (f.verify === 'pending') out.push({ n: n, kind: '待核实', t: f.t }); });
-      (n.learned || []).forEach(function (f) { if (f.pending) out.push({ n: n, kind: '待核实', t: f.t }); });
+      (n.learned || []).forEach(function (f) { if (f.pending && !f.key) out.push({ n: n, kind: '待核实', t: f.t }); });
     });
     return out;
   }
   function verificationBlock() {
     var V = D.verification;
     if (!V) return null;
-    var done = V.items.filter(function (x) { return x.status === 'round1'; }), todo = V.items.filter(function (x) { return x.status !== 'round1'; });
+    var isDone = function (x) { return x.status === 'verified' || x.status === 'round1'; };
+    var done = V.items.filter(isDone), todo = V.items.filter(function (x) { return !isDone(x); });
     function item(x) {
       var n = byId[x.node];
       return h('li', null,
@@ -1981,29 +2473,62 @@
     return h('section', { class: 'vf' },
       h('div', { class: 'vf-head' },
         h('h2', null, h('span', { class: 'brush', text: '核实进度' }), h('small', { text: V.by + ' · ' + V.date })),
-        h('div', { class: 'vf-bar', role: 'img', 'aria-label': '第一轮核实已完成 ' + done.length + ' 项，仍待核实 ' + todo.length + ' 项' }, barFill),
-        h('p', { class: 'vf-num' }, h('b', { text: done.length }), ' / ' + V.items.length + ' 项已完成第一轮核实（' + pct + '%）'),
+        h('div', { class: 'vf-bar', role: 'img', 'aria-label': '已复核完成 ' + done.length + ' 项，仍待线下核对 ' + todo.length + ' 项' }, barFill),
+        h('p', { class: 'vf-num' }, h('b', { text: done.length }), ' / ' + V.items.length + ' 项已完成复核（' + pct + '%）'),
         h('p', { class: 'muted', text: V.note })),
       h('div', { class: 'vf-cols' },
-        h('div', { class: 'vf-col done' }, h('h3', null, h('span', { class: 'seal-sm s-checked', text: '初核' }), '第一轮核实已完成 · ' + done.length + ' 项', h('small', { text: '待组员复核' })), h('ol', null, done.map(item))),
-        h('div', { class: 'vf-col todo' }, h('h3', null, h('span', { class: 'seal-sm s-pending', text: '待考' }), '仍待核实 · ' + todo.length + ' 项'), h('ol', null, todo.map(item)))));
+        h('div', { class: 'vf-col done' }, h('h3', null, h('span', { class: 'seal-sm s-checked', text: '已核' }), '组员已复核确认 · ' + done.length + ' 项', h('small', { text: '均附一手依据' })), h('ol', null, done.map(item))),
+        h('div', { class: 'vf-col todo' }, h('h3', null, h('span', { class: 'seal-sm s-pending', text: '待考' }), '仍待线下核对 · ' + todo.length + ' 项'), h('ol', null, todo.map(item)))));
   }
 
-  function renderUnknowns() {
-    var all = collectUnknowns();
+  var KSTAT = { done: '查清了', part: '查到一部分', open: '还没定' };
+  function srcList(keys) {
+    return (keys || []).map(function (k, i) {
+      var x = D.sources[k]; if (!x) return null;
+      return [i ? '；' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: shortLabel(x.label) }) : shortLabel(x.label)];
+    });
+  }
+  function renderUnknowns(focus) {
+    var K = D.keyQs, later = collectUnknowns(), T = D.unkTrail, filter = 'all';
+    function cnt(st) { return K.filter(function (k) { return k.status === st; }).length; }
+    var list = h('ol', { class: 'kqs' }), bar = h('div', { class: 'seg', role: 'group', 'aria-label': '按进度筛选' });
+    function draw() {
+      clear(list); clear(bar);
+      [['all', '全部', K.length], ['open', KSTAT.open, cnt('open')], ['part', KSTAT.part, cnt('part')], ['done', KSTAT.done, cnt('done')]].forEach(function (f) {
+        bar.appendChild(h('button', { type: 'button', 'aria-pressed': String(filter === f[0]), onclick: function () { filter = f[0]; draw(); } }, f[1] + ' ', h('b', { text: f[2] })));
+      });
+      K.filter(function (k) { return filter === 'all' || k.status === filter; }).forEach(function (k) {
+        list.appendChild(h('li', { class: 'kq ks-' + k.status, id: k.id },
+          h('div', { class: 'kq-q' }, h('span', { class: 'chip ks-' + k.status, text: KSTAT[k.status] }), h('h3', { text: k.q }), h('p', { class: 'muted', text: '为什么要紧：' + k.why })),
+          h('dl', null, h('div', null, h('dt', { text: '查到的' }), h('dd', { text: k.found })), h('div', null, h('dt', { text: '还差的' }), h('dd', { text: k.left })), k.who ? h('div', { class: 'kq-who' }, h('dt', { text: '下一步' }), h('dd', null, k.who, k.go ? [' ', h('a', { href: '#' + k.go[0], text: k.go[1] + ' →' })] : null)) : null),
+          h('p', { class: 'kq-src' }, '依据：', srcList(k.src), h('span', { class: 'kq-cards' }, k.nodes.map(function (id) { return h('a', { href: '#n-' + id, class: 'cite map-' + byId[id].map, text: shortName(byId[id]) }); })))));
+      });
+    }
+    draw();
+    var LAB = { learned: '写进卡片', tested: '实测过', later: '先放一放', gone: '不再问', team: '组员自定' };
+    var isKey = function (t) { return /^k-/.test(t.cat); }, nKey = T.filter(isKey).length;
+    if (focus) setTimeout(function () { var el = document.getElementById(focus); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-focus'); setTimeout(function () { el.classList.remove('is-focus'); }, 2400); } }, 0);
     return h('div', { class: 'wrap' },
-      pageHead('存疑', '未知清单 · 我们还不知道的', '知之为知之，不知为不知',
-        '先看核实进度，再看从全部卡片中汇总的“我们还不知道”的问题，共 ' + all.length + ' 项。它们是本组后续学习和核查的清单，也欢迎同学帮忙解答。'),
-      verificationBlock(),
-      MAP_KEYS.map(function (k) {
-        var items = all.filter(function (x) { return x.n.map === k; });
-        return h('section', { class: 'unk-group' },
-          h('h2', null, h('span', { class: 'chip map-' + k, text: D.maps[k].name }), ' ', items.length + ' 项'),
-          h('ul', { class: 'unk-list' }, items.map(function (x) {
-            return h('li', null, h('span', null, h('span', { class: 'chip ' + (x.kind === '待核实' ? 'v-pending' : ''), text: x.kind }), ' ', x.t),
-              h('button', { type: 'button', text: x.n.title.length > 12 ? x.n.title.slice(0, 11) + '… →' : x.n.title + ' →', title: x.n.title, onclick: function () { go('n-' + x.n.id); } }));
-          })));
-      }));
+      pageHead('存疑', '还没弄清的事', '先查要紧的',
+        '早先攒了 ' + T.length + ' 个问题。答案会影响“机器能不能听懂杭州话”这个结论，或者决定我们能不能自己录音、训练的，算要紧，先查这些。'),
+      h('section', { class: 'triage', 'aria-label': '分拣结果' },
+        [[K.length, '个要紧的', cnt('done') + ' 个查清，' + (cnt('part') + cnt('open')) + ' 个还差一步'], [later.length, '个先放一放', '不影响结论，以后慢慢查'], [T.filter(function (t) { return t.cat === 'learned' || t.cat === 'tested'; }).length, '个已经有答案', '写进了对应的卡片']].map(function (x) {
+          return h('div', null, h('b', { text: x[0] }), h('span', { text: x[1] }), h('small', { text: x[2] }));
+        })),
+      h('section', { class: 'section' },
+        h('div', { class: 'section-head' }, h('h2', null, h('span', { class: 'brush', text: '要紧' }), h('small', { text: '2026-12-23 由 AI 助手联网核实，组员还没有复核' })), bar), list),
+      h('details', { class: 'sheet fold' }, h('summary', { text: '先放一放的 ' + later.length + ' 个问题' }), h('p', { class: 'muted', text: '知道了更好，不知道也不影响结论。' }),
+        h('ul', { class: 'unk-list' }, later.map(function (x) {
+          return h('li', null, h('span', { text: x.t }), h('button', { type: 'button', text: shortName(x.n) + ' →', title: x.n.title, onclick: function (e) { openerEl = e.currentTarget; go('n-' + x.n.id); } }));
+        }))),
+      h('details', { class: 'sheet fold' }, h('summary', { text: '最早的 ' + T.length + ' 个问题，后来都去了哪里' }),
+        h('p', { class: 'muted', text: nKey + ' 个并进了上面的要紧问题；另有 1 个要紧问题（“小孩儿”还是“小伢儿”）是实测以后新发现的。' }),
+        h('div', { class: 'tw' }, h('table', { class: 'imp-t trail' }, h('tbody', null, T.map(function (t) {
+          var k = isKey(t) ? K.filter(function (x) { return x.id === t.cat; })[0] : null;
+          return h('tr', null, h('td', { class: 'mono', text: t.n }), h('td', null, t.node && byId[t.node] ? h('a', { href: '#n-' + t.node, text: t.q }) : t.q),
+            h('td', null, h('span', { class: 'chip' + (k ? ' ks-' + k.status : ''), text: k ? '要紧' : LAB[t.cat] })), h('td', null, k ? h('a', { href: '#' + k.id, text: KSTAT[k.status] }) : t.to));
+        }))))),
+      h('details', { class: 'sheet fold' }, h('summary', { text: '组员第一轮核实的 ' + D.verification.items.length + ' 项（' + D.verification.date + '）' }), verificationBlock()));
   }
 
   /* ---------- 释名：术语词典 ---------- */
@@ -2089,6 +2614,7 @@
       h('button', { type: 'button', class: 'dr-close', 'aria-label': '收起目录', onclick: function () { closeDrawer(); } }, '收起 ✕')));
     drawer.appendChild(h('div', { class: 'dr-body' },
       h('section', { class: 'dr-group' }, h('h2', { text: '总览' }), link('home', '', '卷首', '首页'), link('atlas', '', '舆图', '三张地图合为一幅')),
+      h('section', { class: 'dr-group' }, h('h2', { text: '动手试' }), link('listen', '', '试音', '杭州话、上海话、苏州话'), link('compare', '', '对照', '同一段录音，几个模型并排')),
       h('section', { class: 'dr-group' }, h('h2', { text: '三张地图' }), MAP_KEYS.map(function (k) {
         var m = D.maps[k];
         return h('div', { class: 'dr-map dr-' + k },
@@ -2103,7 +2629,7 @@
           })));
       })),
       h('section', { class: 'dr-group' }, h('h2', { text: '读与问' }), link('glossary', '', '释名', '术语词典'), link('ask', '', '问津', '问地图（AI）')),
-      h('section', { class: 'dr-group' }, h('h2', { text: '修订与交流' }), link('unknowns', '', '存疑', '未知清单与核实进度'), link('updates', '', '修志', '更新记录'), link('feedback', '', '题跋', '反馈与建议'), link('review', '', '观画', '互评导览'))));
+      h('section', { class: 'dr-group' }, h('h2', { text: '修订与交流' }), link('unknowns', '', '存疑', '还没弄清的事'), link('updates', '', '修志', '更新记录'), link('feedback', '', '题跋', '反馈与建议'), link('review', '', '观画', '互评导览'))));
     drawer.appendChild(h('p', { class: 'dr-foot muted', text: D.meta.siteName + ' · ' + D.meta.version }));
   }
   function openDrawer(opener) {
@@ -2162,6 +2688,63 @@
     window.addEventListener('resize', upd);
     upd();
   })();
+
+  /* ---------- 全站搜索 ---------- */
+  var PAGES = [['listen', '试音', '杭州话、上海话、苏州话语音测试 录音 识别'], ['compare', '对照面板', '同一段录音几个模型并排 微调前后 Whisper'], ['atlas', '舆图', '三张地图合为一幅 主线 墨线 朱线'], ['unknowns', '存疑', '还没弄清的事 核实'], ['ask', '问津', '问地图 AI 提问'], ['updates', '修志', '更新记录 版本'], ['feedback', '题跋', '反馈与建议'], ['glossary', '释名', '术语词典'], ['review', '观画', '互评导览']];
+  function findAll(q) {
+    var ws = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
+    if (!ws.length) return out;
+    function put(kind, map, hash, title, sub, body) {
+      var t = title.toLowerCase(), s = (sub || '').toLowerCase(), b = (body || '').toLowerCase(), score = 0;
+      for (var i = 0; i < ws.length; i++) {
+        var w = ws[i], v = t === w ? 12 : t.indexOf(w) >= 0 ? 8 : s.indexOf(w) >= 0 ? 4 : b.indexOf(w) >= 0 ? 1 : 0;
+        if (!v) return; score += v;
+      }
+      out.push({ kind: kind, map: map, hash: hash, title: title, sub: sub, score: score });
+    }
+    PAGES.forEach(function (p) { put('页面', '', p[0], p[1], p[2].split(' ')[0], p[2]); });
+    D.nodes.forEach(function (n) {
+      put(MAP_GLYPH[n.map], n.map, 'n-' + n.id, n.title, n.oneLine, [n.what, n.why].concat(n.understanding || [], (n.facts || []).map(function (f) { return f.t; }), (n.learned || []).map(function (f) { return f.t; })).join(' '));
+    });
+    D.glossary.forEach(function (g) { put('词', '', g.id, g.term, g.plain, g.analogy); });
+    D.keyQs.forEach(function (k) { put('疑', '', k.id, k.q, k.found, k.left); });
+    return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 14);
+  }
+  var finder = null;
+  function openFind() {
+    if (finder) return;
+    var input = h('input', { type: 'search', id: 'findQ', placeholder: '搜卡片、术语、问题，例如：微调、声纹、讯飞', 'aria-label': '搜索全站', autocomplete: 'off' });
+    var res = h('ul', { class: 'find-res' }), tip = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' }), at = -1;
+    function close() { if (finder) finder.close(); }
+    function mark(i) {
+      var as = res.querySelectorAll('a'); if (!as.length) return;
+      at = (i + as.length) % as.length;
+      as.forEach(function (a, j) { a.classList.toggle('sel', j === at); }); as[at].scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('input', function () {
+      var q = input.value.trim(), r = findAll(q); clear(res); at = -1;
+      r.forEach(function (x) { res.appendChild(h('li', null, h('a', { href: '#' + x.hash, class: x.map ? 'm-' + x.map : '', onclick: close }, h('i', { class: 'brush', 'aria-hidden': 'true', text: x.kind === '页面' ? '页' : x.kind }), h('b', { text: x.title }), h('small', { text: x.sub })))); });
+      tip.textContent = q ? (r.length ? '' : '没有找到，换个说法试试。') : '';
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); mark(at + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); mark(at - 1); }
+      else if (e.key === 'Enter' && !e.isComposing) { var a = res.querySelector('a.sel') || res.querySelector('a'); if (a) { e.preventDefault(); a.click(); } }
+    });
+    finder = h('dialog', { class: 'find', 'aria-label': '搜索全站' }, h('div', { class: 'find-top' }, h('span', { class: 'brush', 'aria-hidden': 'true', text: '寻' }), input, h('button', { type: 'button', class: 'btn-ghost', text: '关闭', onclick: close })), res, tip);
+    finder.addEventListener('close', function () { finder.remove(); finder = null; });
+    finder.addEventListener('click', function (e) { if (e.target === finder) close(); });
+    document.body.appendChild(finder); finder.showModal(); input.focus();
+  }
+  $('findBtn').addEventListener('click', openFind);
+  document.addEventListener('keydown', function (e) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName);
+    if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); openFind(); }
+  });
+  var themeBtn = $('themeBtn');
+  function syncTheme() { var d = window.LiveMapTheme.isDark(); themeBtn.firstChild.textContent = d ? '日' : '夜'; themeBtn.setAttribute('aria-label', d ? '换成日间' : '换成夜间'); themeBtn.title = d ? '换成日间' : '换成夜间'; }
+  themeBtn.addEventListener('click', function () { window.LiveMapTheme.toggle(); syncTheme(); });
+  syncTheme();
 
   /* ---------- 启动 ---------- */
   $('ver').textContent = D.meta.version;

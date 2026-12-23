@@ -15,7 +15,7 @@ out = root / 'public' / 'assets' / 'fonts'
 out.mkdir(parents=True, exist_ok=True)
 
 text = ''
-for f in ['index.html', 'admin.html', 'app.js', 'admin.js', 'data.js', 'core.js']:
+for f in ['index.html', 'admin.html', 'app.js', 'admin.js', 'data.js', 'core.js', 'data-lab.js', 'lab.js', 'listen-engine.js']:
     text += (root / 'public' / f).read_text(encoding='utf-8')
 chars = set(text)
 chars |= set(''.join(chr(c) for c in range(0x20, 0x7f)))

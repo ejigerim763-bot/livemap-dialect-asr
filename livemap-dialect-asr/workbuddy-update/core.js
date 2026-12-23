@@ -16,6 +16,11 @@
     (n.routes || []).forEach(function (r) { parts.push(r.name + r.q); });
     (n.courseRows || []).forEach(function (r) { parts.push([r.req, r.ability, r.course, r.kind, r.practice].join(' ')); });
     (n.form || []).forEach(function (f) { parts.push(f.k + '：' + f.v); });
+    if (n.widget === 'audio-lab' && typeof root !== 'undefined' && root.MAP_DATA && root.MAP_DATA.asrEval) {
+      (root.MAP_DATA.asrEval.samples || []).forEach(function (s) {
+        parts.push([s.title, s.dialect, s.refWu, s.smallOut, s.baseOut, s.analysis].join(' '));
+      });
+    }
     return parts.filter(Boolean).join('\n');
   }
 
@@ -194,9 +199,100 @@
     };
   }
 
+  /* 免登录 / 无外部密钥时的零幻觉本地地图证据问答合成器：严格只用检索到的卡片原文与关联拼装并逐句附 [[id]] 引用 */
+  function trimEndPunct(s) {
+    return String(s || '').trim().replace(/[。；;！!？?\s]+$/, '');
+  }
+  function firstFact(c) {
+    if (c.facts && c.facts.length) {
+      var f = c.facts[0];
+      return trimEndPunct(f.t) + (f.verify === 'pending' ? '（待核实）' : '');
+    }
+    if (c.learned && c.learned.length) {
+      var l = c.learned[0];
+      return trimEndPunct(l.t) + (l.pending ? '（待核实）' : '');
+    }
+    return '';
+  }
+  function localAnswer(data, mode, question, cards) {
+    if (!cards || !cards.length) return { text: '', cited: [], removed: 0 };
+    var byId = {};
+    data.nodes.forEach(function (n) { byId[n.id] = n; });
+    var allowed = cards.map(function (c) { return c.id; });
+    var inCtx = {};
+    allowed.forEach(function (id) { inCtx[id] = 1; });
+    var gl = glossaryFor(data, question, cards);
+    var paras = [];
+    var c0 = cards[0], c1 = cards[1] || null, c2 = cards[2] || null;
+
+    if (mode === 'challenge') {
+      var claim = c0.steps ? c0.steps.judgment : c0.oneLine;
+      paras.push('针对“' + c0.title + '”的核心判断（' + trimEndPunct(claim) + '），需要在具体边界条件下审视其是否成立 [[' + c0.id + ']]。');
+      var doubts = [];
+      if (c0.steps && c0.steps.open) doubts.push('尚存疑问与反例条件：' + trimEndPunct(c0.steps.open) + ' [[' + c0.id + ']]。');
+      if (c0.views && c0.views.length) doubts.push('需注意其中包含推断成分：' + trimEndPunct(c0.views[0]) + ' [[' + c0.id + ']]。');
+      if (c0.unknowns && c0.unknowns.length) doubts.push('目前地图明确标出的未知边界包括：' + trimEndPunct(c0.unknowns[0]) + ' [[' + c0.id + ']]。');
+      if (!doubts.length && c0.understanding && c0.understanding.length > 1) {
+        doubts.push(trimEndPunct(c0.understanding[c0.understanding.length - 1]) + ' [[' + c0.id + ']]。');
+      }
+      if (doubts.length) paras.push(doubts.slice(0, 2).join(''));
+      var counter = cards.slice(1).find(function (x) { return x.id === 'c-case-boundary' || x.id === 'c-revision' || x.id === 'e-rel-coverage' || x.id === 'd-kespeech' || (x.views && x.views.length) || (x.steps && x.steps.open); }) || c1;
+      if (counter) {
+        var cw = (counter.steps && counter.steps.open) || (counter.views && counter.views[0]) || counter.oneLine;
+        paras.push('对照关联条目“' + counter.title + '”可进一步交叉检验：' + trimEndPunct(cw) + ' [[' + counter.id + ']]。');
+      }
+    } else if (mode === 'compare') {
+      var cmpCase = cards.find(function (x) { return x.steps && x.method === '对照比较'; });
+      if (cmpCase) {
+        paras.push('围绕这一比较问题，地图分析案例指出：' + trimEndPunct(cmpCase.steps.evidence) + ' [[' + cmpCase.id + ']]。');
+        paras.push('在相同评测条件下的当前判断是：' + trimEndPunct(cmpCase.steps.judgment) + '；但需注意局限：' + trimEndPunct(cmpCase.steps.open) + ' [[' + cmpCase.id + ']]。');
+      } else if (c1) {
+        paras.push('对比两者定位：“' + c0.title + '”聚焦于' + trimEndPunct(c0.oneLine) + ' [[' + c0.id + ']]；而“' + c1.title + '”聚焦于' + trimEndPunct(c1.oneLine) + ' [[' + c1.id + ']]。');
+        var f0 = firstFact(c0), f1 = firstFact(c1);
+        if (f0 || f1) {
+          paras.push((f0 ? '在依据层面，前者：' + f0 + ' [[' + c0.id + ']]。' : '') + (f1 ? '后者：' + f1 + ' [[' + c1.id + ']]。' : ''));
+        }
+      } else {
+        paras.push('“' + c0.title + '”的核心要点是：' + trimEndPunct(c0.oneLine) + ' [[' + c0.id + ']]。');
+      }
+      var revCard = cards.find(function (x) { return x.id !== (cmpCase && cmpCase.id) && x.id !== c0.id && x.understanding && x.understanding.length; });
+      if (revCard) paras.push('结合“' + revCard.title + '”的补充视角：' + trimEndPunct(revCard.understanding[0]) + ' [[' + revCard.id + ']]。');
+    } else if (mode === 'path') {
+      paras.push('学习“' + c0.title + '”（' + trimEndPunct(c0.oneLine) + '），建议按“先基础原理、再对应课程、最后小步动手”的顺序推进 [[' + c0.id + ']]。');
+      var pathCard = cards.find(function (x) { return x.courseRows && x.courseRows.length; }) || byId['d-path'];
+      if (pathCard && inCtx[pathCard.id]) {
+        var rows = pathCard.courseRows.slice(0, 3).map(function (r) {
+          return r.req + '可衔接' + r.course + '（' + r.kind + '，练手：' + r.practice + '）';
+        });
+        paras.push('对照学习路径表：' + rows.join('；') + ' [[' + pathCard.id + ']]。');
+      } else if (c0.learn && c0.learn.length) {
+        paras.push('对应学习入口：' + trimEndPunct(c0.learn.join('；')) + ' [[' + c0.id + ']]。');
+      } else if (c1) {
+        paras.push('相关前置与配套环节可衔接“' + c1.title + '”：' + trimEndPunct(c1.oneLine) + ' [[' + c1.id + ']]。');
+      }
+      var nextCard = cards.find(function (x) { return x.id === 'c-iao' || x.id === 'c-routes'; }) || c2 || c1;
+      if (nextCard && nextCard.id !== c0.id) {
+        paras.push('下一步可结合“' + nextCard.title + '”落实实践：' + trimEndPunct(nextCard.oneLine) + ' [[' + nextCard.id + ']]。');
+      }
+    } else {
+      var termLead = gl.length ? '先用大白话理解“' + gl[0].term + '”：' + trimEndPunct(gl[0].plain) + '（好比' + trimEndPunct(gl[0].analogy) + '）[[' + c0.id + ']]。' : '';
+      var body0 = (c0.understanding && c0.understanding[0]) || c0.what || c0.oneLine;
+      paras.push(termLead + '在地图中，“' + c0.title + '”说明：' + trimEndPunct(body0) + ' [[' + c0.id + ']]。');
+      var ff = firstFact(c0);
+      if (ff) paras.push('可查证的依据是：' + ff + ' [[' + c0.id + ']]。');
+      var relLink = (c0.links || []).find(function (l) { return inCtx[l.to]; });
+      if (relLink && byId[relLink.to]) {
+        paras.push('顺着地图关联看，它与“' + byId[relLink.to].title + '”构成“' + relLink.rel + '”关系（' + trimEndPunct(relLink.why) + '）[[' + c0.id + ']] [[' + relLink.to + ']]。');
+      } else if (c1) {
+        paras.push('与之密切相关的还有“' + c1.title + '”：' + trimEndPunct(c1.oneLine) + ' [[' + c1.id + ']]。');
+      }
+    }
+    return validateCitations(paras.join('\n\n'), allowed);
+  }
+
   var api = {
     nodeText: nodeText, tokens: tokens, buildIndex: buildIndex, retrieve: retrieve,
-    buildPrompt: buildPrompt, validateCitations: validateCitations, cer: cer, MODES: MODES, VERIFY: VERIFY
+    buildPrompt: buildPrompt, validateCitations: validateCitations, localAnswer: localAnswer, cer: cer, MODES: MODES, VERIFY: VERIFY
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LiveMapCore = api;

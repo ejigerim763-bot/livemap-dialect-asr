@@ -1,0 +1,2 @@
+# 识别模型 128 MB，用 node scripts/fetch-model.js 下载，不提交
+public/assets/model/

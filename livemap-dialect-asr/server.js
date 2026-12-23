@@ -120,7 +120,9 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+  // 试音页：'wasm-unsafe-eval' 让浏览器能跑识别模型；media-src 的 blob: 用来回放刚录的声音；
+  // connect-src 里的三个站只在本站没放模型文件时用来下载模型（下载后核对 SHA-256）。
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; media-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co https://hf-mirror.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 };
 
 function send(res, status, body, headers) {
@@ -337,7 +339,8 @@ async function ask(req, res) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2'
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.wav': 'audio/wav', '.wasm': 'application/wasm', '.mjs': 'text/javascript; charset=utf-8'
 };
 
 async function serveStatic(req, res, pathname) {
@@ -350,10 +353,22 @@ async function serveStatic(req, res, pathname) {
     const st = await fsp.stat(file);
     if (!st.isFile()) throw new Error('not file');
     const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, Object.assign({}, SECURITY_HEADERS, {
+    const head = Object.assign({}, SECURITY_HEADERS, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : (rel.startsWith('/assets/') ? 'public, max-age=604800' : 'public, max-age=300')
-    }));
+      'Cache-Control': ext === '.html' ? 'no-cache' : (rel.startsWith('/assets/') ? 'public, max-age=604800' : 'public, max-age=300'),
+      'Accept-Ranges': 'bytes', 'Content-Length': st.size
+    });
+    // 按段读取：拖动录音进度条时浏览器会只要其中一段
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      const start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2]));
+      const end = m[1] && m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) return send(res, 416, '请求的范围无效', { 'Content-Range': 'bytes */' + st.size });
+      res.writeHead(206, Object.assign(head, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 }));
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, head);
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
   } catch (e) {

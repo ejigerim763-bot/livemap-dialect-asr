@@ -1,25 +1,40 @@
-网站版本：v0.6
+网站版本：v0.8
 本文件夹用于更新【已经发布、已经接好云服务】的网站：用这里的文件替换项目里的同名文件。
 不包含 backend.js —— 项目里现有的 backend.js（WorkBuddy 写好的云服务连接）必须保留，不能删除或替换。
-替换完成后，项目里除 backend.js 和 WorkBuddy 自己新增的云服务文件外，下列文件应与本清单完全一致（共 15 个）：
+替换完成后，项目里除 backend.js 和 WorkBuddy 自己新增的云服务文件外，下列文件应与本清单完全一致（共 28 个）：
 
 文件	大小	SHA-256
-app.js	144029 字节	ffb87d176b10818e3990c829659b7d19582486046a2af3d5bdf9e32a3b6da5ed
+app.js	183393 字节	aadc6b51406ec857ee9b0d7067dbf05cefb854133d4f216b4f09f6242509a7d2
+assets/audio/hz-family.wav	114506 字节	0e65a494a76973efe2077c46220942a57df1a961df6d4e4a9f890857072aeb1b
+assets/audio/suzhou-wiki.wav	110798 字节	e26b117d9c724bccab7c65b5794e1dfe2d6e2d601c63efeb49ffcfeaaf0a4370
+assets/audio/wu-interview.wav	218958 字节	3226dad1937731ced8559a520987ac94d121df35607e7fc6fdc34f10e9b6c79c
+assets/audio/wu-podcast.wav	185038 字节	ccb5bbf37660dcc27b2a12df4cfd44dcbcb9b8c75dca77499f557b194ac603e7
 assets/fonts/OFL-MaShanZheng.txt	4397 字节	d7bdb1cee215b689e23c2f95672a6084c790542170648267a55114103d756a08
 assets/fonts/OFL-NotoSerifSC.txt	4350 字节	5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6
 assets/fonts/OFL-ZhiMangXing.txt	4397 字节	10947328199e369a3e6b4a67e8e5507ed99d5bbb264a1f156415aa9b665e4d15
-assets/fonts/brush.woff2	465360 字节	adf9fa91c41e3ef16af0d250db68b4377fd2a306a57cbaf66fb3b43d592881b3
-assets/fonts/serif.woff2	447584 字节	c99392b67d3d614ca20b62766f540e2e25e0c48d3b18f7920122b9cf6622ad82
-assets/fonts/xing.woff2	2124 字节	653f0831d77ffb2ceecc939c005d8b5e24ab5b5d32da11de05fb22fb5974a9e0
+assets/fonts/brush.woff2	571588 字节	4f441ad207e0726c2ca8e157d6bd4dd04aa757bdcaaf3943d44e9314f7be7c2c
+assets/fonts/serif.woff2	536732 字节	812f7ce0a71256f6312dcbc4916b5f12f3ebb6a55f32d126708aa38d0779c658
+assets/fonts/xing.woff2	2124 字节	821ae12085355e127de841553eeea3deb18b159a069dea8262271d6194b610b0
 assets/img/jiangnan.jpg	146233 字节	eba6d8fd7b89000dc659a6fecdf0e657df21131747eab3905ed89053bfbe38e7
 assets/img/linbu.jpg	104691 字节	67d3adec2ee6ed234b2bd44756413b401beddfbfc64cd7af6871f0c652dfcacc
 assets/img/xihu-panorama.jpg	212685 字节	06a2fc902fb280304f49c9cdf1468d211845e39ea25a157f522983538ac0259a
 assets/img/yebo.jpg	122394 字节	6433c79ecfeb7afba69ae9b6dbea3471ed11c7166ed935e0df69b3d37878d6b0
-core.js	10434 字节	195c22e1d969426556b58dd76d8b2b442eef1978f43a6cd8bcf4a20df04318e2
-data.js	183244 字节	16e657e975a56a6973d9da0808d02568adfe7788e42357aa771e089decb143f9
-index.html	9111 字节	3937dfce824fa7971a314b0a2239b9a34e8fe9d1dd22956a36a521f20f4da784
-styles.css	107029 字节	4bd49e1f05e7a42ddf9a371e76e95b6d79d00e259008a8cd44d2608f20c750e1
+assets/ort/LICENSE.txt	1471 字节	5e74519df902910a6f34646dc703cf87742e92a9e8e01be6d23ef8fcc2b52c7f
+assets/ort/ort-wasm-simd-threaded.mjs	24738 字节	30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3
+assets/ort/ort-wasm-simd-threaded.wasm	14848852 字节	4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d
+assets/ort/ort.wasm.min.js	53796 字节	b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443
+assets/ort/tokens.txt	52303 字节	7c74b54485b599842bf7a70c1c59d020f7dfb02a49036c211b4baf74d2c84fa9
+core.js	17218 字节	cd25df1dc9906a843f99821ab1cf1a3c374365c1107f5cbcc6ed029bd2b98150
+data-lab.js	8492 字节	0b8d879b5b06dd4f744521dc8e4e217c5f3a27337b7448a014f1046ca38e054b
+data.js	252521 字节	0b9a6cfbe0e7bf3c7b3bd616b05d3bb1bdf26dc71370420b4f0620d19c86d016
+index.html	10306 字节	6c8d0ccefeb71a220423769a9f0e466e6c1a2224b2b10a7b592c83e0bddc2565
+lab.js	29629 字节	09e4a4c30de32c38021c14fad0bdda271d4d8296494912e4571bf4e9372f6525
+listen-engine.js	11002 字节	e5afaaf05e5cc51794c167b42dead6e381c9350ab17faecdad48f8a1fea1e563
+styles.css	128315 字节	3f0aed954720269665e2dadfaca44d3102d4d8852f7dc12a21995f62705b3282
+theme.js	765 字节	08a0f07039d9cab5cf97db52ced2f3ce8f2883ae175d9e04af24a15337db94ab
 
 旧版本中有、新版本已删除的文件（项目里如果还有，请删掉）：
 assets/img/yunshan.jpg
 assets/img/qiuji.jpg
+
+识别模型不在本清单里：assets/model/ 下的 manifest.json 和 part-00.bin 到 part-12.bin 共 14 个文件另外上传。

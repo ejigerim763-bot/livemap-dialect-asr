@@ -19,7 +19,7 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   // v0.3 默认翻卡；多数旧测试按列表读法写，测试开始时先切到列表（只在第一次打开时设置，之后尊重页面里的切换）
   const LIST_FIRST = () => { try { if (!sessionStorage.getItem('t0')) { localStorage.setItem('lm-read-mode', 'list'); sessionStorage.setItem('t0', '1'); } } catch (e) {} };
   await ctx.addInitScript(LIST_FIRST);
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
   // 准备数据：一条含 HTML 的反馈 + 管理员回复
   const TOKEN = 'test-admin-token-1234567890';
   const seed = await (await fetch(B + 'api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: '解释不清', content: '测试：<img src=x onerror=alert(1)> CER 为什么能超过100%？', target: { map: 'domain', node: 'd-cer' }, status: '已处理', reply: '伪造' }) })).json();
@@ -34,7 +34,7 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   await page.screenshot({ path: OUT + '/1-home.png', fullPage: true });
   check('home quest has 8 steps', (await page.locator('.quest li').count()) === 8);
 
-  for (const r of ['domain', 'eco', 'cog', 'ask', 'glossary', 'unknowns', 'updates', 'feedback', 'review', 'home']) {
+  for (const r of ['domain', 'eco', 'cog', 'listen', 'ask', 'glossary', 'unknowns', 'updates', 'feedback', 'review', 'home']) {
     await page.click(`.nav a[data-route="${r}"], .foot a[href="#${r}"] >> nth=0`);
     await page.waitForTimeout(150);
     const cur = await page.locator('.nav a[aria-current="page"]').getAttribute('data-route').catch(() => null);
@@ -163,10 +163,10 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   await page.fill('#glQ', '字错误率'); await page.waitForTimeout(100);
   check('glossary search filters', (await page.locator('.gl-item:not([hidden])').count()) >= 1 && (await page.locator('.gl-item:not([hidden])').count()) < 10);
   // 核实进度
-  await page.goto(B + '#unknowns'); await page.waitForSelector('.vf');
-  check('verification: 7 done / 3 pending', (await page.locator('.vf-col.done li').count()) === 7 && (await page.locator('.vf-col.todo li').count()) === 3);
+  await page.goto(B + '#unknowns'); await page.waitForSelector('.kq');
+  check('verification: 9 done / 2 pending, folded', (await page.locator('.vf-col.done li').count()) === 9 && (await page.locator('.vf-col.todo li').count()) === 2 && await page.locator('.vf').isHidden());
   await page.goto(B + '#n-d-kaldi'); await page.waitForSelector('#panel:not([hidden])');
-  check('verified fact carries round-1 label', (await page.locator('.facts .chip.v-round1').count()) === 1);
+  check('verified fact carries round-1 label', (await page.locator('.facts .chip.v-round1').count()) >= 1);
   await page.keyboard.press('Escape');
   await page.goto(B + '#domain'); await page.click('.mode-switch button:nth-child(1)'); await page.waitForTimeout(100);
   await page.evaluate(() => { try { localStorage.removeItem('lm-read-mode'); } catch (e) {} });
@@ -246,7 +246,7 @@ function check(name, ok, info) { results.push((ok ? 'PASS ' : 'FAIL ') + name + 
   await p2.waitForTimeout(300);
   check('card badge shows open feedback', (await p2.locator('#card-e-waytoagi .chip.fb').count()) === 1);
   // 手机横向溢出
-  for (const r of ['home', 'atlas', 'domain', 'eco', 'cog', 'ask', 'glossary', 'unknowns', 'updates', 'feedback', 'review', 'n-d-path', 'n-d-finetune', 'n-d-cer']) {
+  for (const r of ['home', 'atlas', 'atlas-3', 'listen', 'compare', 'domain', 'eco', 'cog', 'ask', 'glossary', 'unknowns', 'updates', 'feedback', 'review', 'n-d-path', 'n-d-finetune', 'n-d-cer']) {
     await p2.goto(B + '#' + r); await p2.waitForTimeout(250);
     const ov = await p2.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('mobile no overflow #' + r, ov <= 0, 'overflow=' + ov);
